@@ -43,3 +43,30 @@ func TestRunUnknownFlag(t *testing.T) {
 		t.Fatalf("run() = %d, want 2", code)
 	}
 }
+
+func TestRunVersion(t *testing.T) {
+	old := version
+	t.Cleanup(func() { version = old })
+	version = "1.2.3"
+	// A broken CHANTIER_HOME must not stop --version from answering.
+	t.Setenv(home.EnvVar, "relative")
+
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"--version"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("run() = %d, stderr %q", code, stderr.String())
+	}
+	if got := strings.TrimSpace(stdout.String()); got != "chantier 1.2.3" {
+		t.Errorf("printed %q, want %q", got, "chantier 1.2.3")
+	}
+}
+
+func TestVersionStringFallsBack(t *testing.T) {
+	old := version
+	t.Cleanup(func() { version = old })
+	version = ""
+
+	// A test binary's module version is "(devel)" or empty.
+	if got := versionString(); got == "" || strings.HasPrefix(got, "v") {
+		t.Errorf("versionString() = %q, want a version without a leading v", got)
+	}
+}

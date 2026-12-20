@@ -32,6 +32,8 @@ $ CHANTIER_HOME=/srv/chantier chantier
 /srv/chantier
 ```
 
+`chantier --version` prints the version, such as `chantier 0.2.0`.
+
 ## Development
 
 `make check` runs golangci-lint (with gofumpt and goimports) and the tests,

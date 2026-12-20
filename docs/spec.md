@@ -281,6 +281,7 @@ working there never see or load it (DEC-4): in `$XDG_STATE_HOME/chantier`, or
 | `chantier render [--force]` | Writes the rendered files from `chantier.toml`, as [Rendering](#rendering) describes. |
 | `chantier doctor` | Checks the directory and says what to fix: the layout (the `CLAUDE.md` import, the skills symlink, the repository), rendered files changed by hand, `chantier` on the `PATH`, unset variables that secrets refer to, and trust. Exits non-zero when something needs fixing. |
 | `chantier sessions` | Lists the indexed sessions, newest first. |
+| `chantier --version` | Prints `chantier` and its version, such as `chantier 0.2.0`, and exits. |
 | `chantier sessions resume <id>` | Resumes a session in the chantier directory with its harness's resume command. A unique prefix of the id is enough. |
 
 Rendered files call two more, which aren't for users to run:
