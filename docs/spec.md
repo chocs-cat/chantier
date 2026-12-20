@@ -27,7 +27,8 @@ The chantier directory is `~/.chantier`, in the user's home directory. The
 `CHANTIER_HOME` environment variable moves it: it must be an absolute path,
 and an unset or empty `CHANTIER_HOME` means `~/.chantier`. A relative path is
 an error. Every chantier tool honors it, and the `--dir <path>` option of the
-`chantier` command overrides it.
+`chantier` command overrides it; a relative `--dir` is taken from the current
+directory.
 
 A user starts a session there (`cd ~/.chantier && claude`, or the harness's
 own way of opening a folder), and the harness loads it like any project.

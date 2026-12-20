@@ -1,0 +1,45 @@
+package main
+
+import (
+	"bytes"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/chocs-cat/chantier/internal/home"
+)
+
+func TestRunPrintsDir(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(home.EnvVar, filepath.Join(dir, "env"))
+
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"--dir", dir}, &stdout, &stderr); code != 0 {
+		t.Fatalf("run() = %d, stderr %q", code, stderr.String())
+	}
+	if got := strings.TrimSpace(stdout.String()); got != dir {
+		t.Errorf("printed %q, want %q", got, dir)
+	}
+}
+
+func TestRunRejectsRelativeEnv(t *testing.T) {
+	t.Setenv(home.EnvVar, "relative")
+
+	var stdout, stderr bytes.Buffer
+	if code := run(nil, &stdout, &stderr); code != 1 {
+		t.Fatalf("run() = %d, want 1", code)
+	}
+	if stdout.Len() != 0 {
+		t.Errorf("printed %q on stdout, want nothing", stdout.String())
+	}
+	if !strings.Contains(stderr.String(), home.EnvVar) {
+		t.Errorf("stderr %q should name %s", stderr.String(), home.EnvVar)
+	}
+}
+
+func TestRunUnknownFlag(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"--nope"}, &stdout, &stderr); code != 2 {
+		t.Fatalf("run() = %d, want 2", code)
+	}
+}
