@@ -26,21 +26,21 @@ resumed.
 The chantier directory is `~/.chantier`, in the user's home directory. The
 `CHANTIER_HOME` environment variable moves it: it must be an absolute path,
 and an unset or empty `CHANTIER_HOME` means `~/.chantier`. A relative path is
-an error. Every chantier tool honors it, and the `--dir <path>` option of the
+an error (DEC-6). Every chantier tool honors it, and the `--dir <path>` option of the
 `chantier` command overrides it; a relative `--dir` is taken from the current
 directory.
 
 A user starts a session there (`cd ~/.chantier && claude`, or the harness's
 own way of opening a folder), and the harness loads it like any project.
 
-The directory is a git repository, which `chantier init` creates. Codex finds
+The directory is a git repository, which `chantier init` creates (DEC-9). Codex finds
 a project's root, and records its trust, by the nearest `.git`, and
 Antigravity looks for configuration in parent folders up to the repository
 root; the repository keeps both inside the chantier directory. It also puts
 the user's configuration under version control. chantier never commits:
 what to commit, and whether to push it anywhere, is the user's call.
 
-It holds three kinds of file:
+It holds three kinds of file (DEC-2):
 
 - **Native files**, in a format each harness that reads them already
   understands. The user, or the TUI on the user's behalf, edits them
@@ -89,7 +89,7 @@ Antigravity read it directly.
 the same instructions, and holds any lines for Claude Code alone after it.
 Claude Code would read `AGENTS.md` without it, but only in recent versions
 and only when no `CLAUDE.md` exists in the directory or above it; the import
-works either way. Instructions for one other harness go where that harness
+works either way (DEC-10). Instructions for one other harness go where that harness
 reads them: Antigravity's `.agents/rules/`, for example.
 
 ### Skills
@@ -101,7 +101,7 @@ Claude Code reads the same skills.
 ### Harness settings
 
 Each harness's settings file is rendered, because chantier adds its session
-hook to it (see [Sessions](#sessions)) and, for Codex, its MCP servers. The
+hook to it (DEC-8) (see [Sessions](#sessions)) and, for Codex, its MCP servers. The
 user's own settings for it live in `chantier.toml`, in a table that is copied
 into the file as it is:
 
@@ -129,7 +129,7 @@ Antigravity. Each harness sees a server under its name in `chantier.toml`.
 ### Secrets
 
 No secret is written into `chantier.toml` or into a rendered file: an agent
-working in the directory can read both. A secret is a reference to an
+working in the directory can read both (DEC-5). A secret is a reference to an
 environment variable, `{ env = "NAME" }`, wherever `chantier.toml` takes a
 value for a server's environment, a header or a bearer token.
 
@@ -229,7 +229,8 @@ the harness's environment says about `CHANTIER_HOME`.
 
 ## Sessions
 
-With `[sessions] record = true`, chantier adds a `SessionStart` hook to each
+chantier indexes the sessions started in the chantier directory (DEC-7).
+With `[sessions] record = true`, it adds a `SessionStart` hook to each
 harness's rendered settings that runs `chantier --dir <dir> sessions record
 <harness>`. The harness passes the hook a JSON description of the session on
 standard input, and the command appends an entry to the index:
@@ -263,7 +264,7 @@ that records it in a file chantier can read.
 ## State
 
 chantier keeps its own state outside the chantier directory, so agents
-working there never see or load it: in `$XDG_STATE_HOME/chantier`, or
+working there never see or load it (DEC-4): in `$XDG_STATE_HOME/chantier`, or
 `~/.local/state/chantier` when `XDG_STATE_HOME` is unset, on macOS too.
 
 - `render.json`: the render record, keyed by the chantier directory's
@@ -289,7 +290,8 @@ Rendered files call two more, which aren't for users to run:
 ## The TUI
 
 The TUI is a front end to the files and commands above; it does nothing they
-don't define. Its first version configures skills and instructions:
+don't define. Its first version configures skills and instructions
+(DEC-11):
 
 - Lists the skills in `.agents/skills/`, with each one's name and
   description from its `SKILL.md`.
@@ -305,6 +307,6 @@ followed by `chantier render`, until the TUI covers them.
 ## Reserved names
 
 Besides `chantier.toml`, chantier reserves a `sites/` directory in the
-chantier directory, for named chantier directories in a later version (a
+chantier directory, for named chantier directories in a later version (DEC-3) (a
 `research` one and an `infra` one, each with its own tools). Don't use the
 name for anything else.
