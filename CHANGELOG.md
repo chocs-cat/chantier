@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/chocs-cat/chantier/compare/v0.1.0...v0.2.0) (2026-12-20)
+
+
+### Features
+
+* add a --version flag ([#7](https://github.com/chocs-cat/chantier/issues/7)) ([b3eeef4](https://github.com/chocs-cat/chantier/commit/b3eeef469f305be90926e382e62ed625e8da8e65)), refs [#6](https://github.com/chocs-cat/chantier/issues/6)
+
 ## 0.1.0 (2026-12-20)
 
 
