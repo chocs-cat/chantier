@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/chocs-cat/chantier/compare/v0.2.0...v0.2.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* build release binaries again (valid GoReleaser ldflags) ([#10](https://github.com/chocs-cat/chantier/issues/10)) ([70c8998](https://github.com/chocs-cat/chantier/commit/70c899871f2af986db0feb09a7dd587d608f5830))
+
 ## [0.2.0](https://github.com/chocs-cat/chantier/compare/v0.1.0...v0.2.0) (2026-12-20)
 
 
