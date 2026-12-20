@@ -1,0 +1,26 @@
+# Builds chantier's release binaries. release-please creates the GitHub
+# release and writes its notes; GoReleaser only attaches the archives.
+version: 2
+
+builds:
+  - main: ./cmd/chantier
+    binary: chantier
+    env:
+      - CGO_ENABLED=0
+    goos: [darwin, linux]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags: [-s -w]
+
+archives:
+  - name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files: [LICENSE, README.md]
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  disable: true
+
+release:
+  mode: append

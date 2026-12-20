@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    # Decides whether `check` runs. The path filter lives here, not in a
+    # workflow-level paths-ignore: a skipped workflow never reports `check`,
+    # so a pull request it skips would wait on the required check forever.
+    name: changes
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          # Paths nothing in the check command or the build reads, as an
+          # extended regex: a pull request that touches only these skips
+          # `check`. Never list this workflow; a change to it must run.
+          SKIP: '^(docs/|AGENTS\.md$|CLAUDE\.md$|README\.md$|LICENSE$|CHANGELOG\.md$|\.agents/|\.claude/|\.github/dependabot\.yml$|\.github/workflows/(release|pr-title)\.yml$|release-please-config\.json$|\.release-please-manifest\.json$)'
+        run: |
+          if [ -z "$PR" ]; then
+            echo code=true >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Both sides of a rename count, so moving code into docs/ still runs.
+          files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate \
+            --jq '.[] | .filename, (.previous_filename // empty)')
+          if grep -qvE "$SKIP" <<<"$files"; then
+            echo code=true >> "$GITHUB_OUTPUT"
+          else
+            echo code=false >> "$GITHUB_OUTPUT"
+          fi
+
+  check:
+    name: check (go ${{ matrix.go }})
+    needs: changes
+    # A job skipped by its `if:` reports success, which lets a docs-only pull
+    # request merge. Anything but an explicit `false` runs it, so a failed
+    # `changes` job still runs the checks instead of skipping them.
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      # Written from [repokit.ci] in .agents/repokit.toml: change the matrix
+      # there first.
+      matrix:
+        include:
+          - go: "1.26"
+            runner: ubuntu-latest
+          - go: "1.27"
+            runner: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: ${{ matrix.go }}
+      - run: go mod download
+      - run: make check
+
+  ok:
+    # The job name is the required status check on the default branch, so
+    # rename it only together with the branch protection.
+    name: CI passed
+    # Without always(), a failed check skips this job, and a skipped job
+    # reports success.
+    if: always()
+    # Every job that must pass, plus `changes`. Leave out jobs that run on
+    # some events only: one skipped on a push would fail this.
+    needs: [changes, check]
+    runs-on: ubuntu-latest
+    steps:
+      # Passes only if every job in `needs` but `changes` succeeded, or was
+      # skipped on a pull request `changes` found docs-only. jq judges all
+      # the results in one expression and `-e` turns false into exit 1, so a
+      # job added to `needs` is covered with no other edit. Don't rewrite it
+      # as a shell loop of `test … || …`: under `bash -e` only the last
+      # iteration's status counts, so an earlier failure passes.
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -e '(.changes.outputs.code == "false") as $docs
+            | del(.changes)
+            | all(.[]; .result == "success" or ($docs and .result == "skipped"))' \
+            <<<"$NEEDS" >/dev/null
