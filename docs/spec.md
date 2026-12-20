@@ -1,6 +1,6 @@
 # The chantier spec
 
-Status: draft.
+Status: draft. Spec version 1.
 
 ## The problem
 
@@ -17,10 +17,293 @@ its history into that project's.
 A predictable directory for those sessions, `~/.chantier`, that harnesses
 treat as a project. It supplies the instructions, context, skills, plugins
 and MCP servers to use for sessions with no obvious place to start, and the
-user configures what it supplies.
+user configures what it supplies. chantier also keeps an index of the
+sessions started there, across harnesses, so any of them can be found and
+resumed.
 
-## Still to decide
+## The directory
 
-- The directory's layout, and how each harness's files map onto it.
-- How the TUI configures it.
-- Whether chantier tracks session history or session ids.
+The chantier directory is `~/.chantier`, in the user's home directory. The
+`CHANTIER_HOME` environment variable moves it: it must be an absolute path,
+and an unset or empty `CHANTIER_HOME` means `~/.chantier`. A relative path is
+an error. Every chantier tool honors it, and the `--dir <path>` option of the
+`chantier` command overrides it.
+
+A user starts a session there (`cd ~/.chantier && claude`, or the harness's
+own way of opening a folder), and the harness loads it like any project.
+
+The directory is a git repository, which `chantier init` creates. Codex finds
+a project's root, and records its trust, by the nearest `.git`, and
+Antigravity looks for configuration in parent folders up to the repository
+root; the repository keeps both inside the chantier directory. It also puts
+the user's configuration under version control. chantier never commits:
+what to commit, and whether to push it anywhere, is the user's call.
+
+It holds three kinds of file:
+
+- **Native files**, in a format each harness that reads them already
+  understands. The user, or the TUI on the user's behalf, edits them
+  directly, and chantier never rewrites them.
+- **Rendered files**, where harnesses read the same thing in different
+  formats, or where chantier adds entries of its own (its hooks). The user
+  declares the content once in `chantier.toml`, and chantier writes each
+  harness's file from it (see [Rendering](#rendering)). They are git-ignored,
+  since `chantier.toml` is their source.
+- **Harness-owned files**, which a harness writes itself. chantier leaves
+  them alone and git-ignores them.
+
+```text
+~/.chantier/
+├── .git/
+├── .gitignore                    ignores rendered and harness files   native
+├── chantier.toml                 chantier's manifest                  chantier
+├── AGENTS.md                     instructions                         native
+├── CLAUDE.md                     `@AGENTS.md`, then Claude-only lines native
+├── .agents/
+│   ├── skills/<name>/SKILL.md    skills                               native
+│   ├── rules/*.md                Antigravity rules                    native
+│   ├── workflows/*.md            Antigravity workflows                native
+│   ├── mcp_config.json           Antigravity MCP servers              rendered
+│   └── hooks.json                Antigravity hooks                    rendered
+├── .claude/
+│   ├── skills -> ../.agents/skills                                    native
+│   ├── settings.json             Claude Code settings and hooks       rendered
+│   ├── settings.local.json       Claude Code's own approvals          harness
+│   ├── agents/*.md               Claude Code subagents                native
+│   └── commands/*.md             Claude Code commands                 native
+├── .mcp.json                     Claude Code MCP servers              rendered
+└── .codex/
+    └── config.toml               Codex config, MCP servers and hooks  rendered
+```
+
+Every entry but `chantier.toml` and the repository is optional. A file the
+layout doesn't list is the user's, and chantier leaves it alone.
+
+### Instructions
+
+`AGENTS.md` holds the instructions for every session started here. Codex and
+Antigravity read it directly.
+
+`CLAUDE.md` starts with the line `@AGENTS.md`, which makes Claude Code read
+the same instructions, and holds any lines for Claude Code alone after it.
+Claude Code would read `AGENTS.md` without it, but only in recent versions
+and only when no `CLAUDE.md` exists in the directory or above it; the import
+works either way. Instructions for one other harness go where that harness
+reads them: Antigravity's `.agents/rules/`, for example.
+
+### Skills
+
+Skills live in `.agents/skills/<name>/SKILL.md`, which Codex and Antigravity
+read. `.claude/skills` is a relative symlink to `../.agents/skills`, so
+Claude Code reads the same skills.
+
+### Harness settings
+
+Each harness's settings file is rendered, because chantier adds its session
+hook to it (see [Sessions](#sessions)) and, for Codex, its MCP servers. The
+user's own settings for it live in `chantier.toml`, in a table that is copied
+into the file as it is:
+
+| Harness | File | Table in `chantier.toml` |
+|---|---|---|
+| Claude Code | `.claude/settings.json` | `[harnesses.claude-code.settings]` |
+| Codex | `.codex/config.toml` | `[harnesses.codex.config]` |
+| Antigravity | `.agents/hooks.json` | `[harnesses.antigravity.hooks]` |
+
+That is where Claude Code's permissions, enabled plugins and the user's own
+hooks go. Hooks the user declares come first, and chantier's hook is added
+after them. Claude Code writes the approvals a user gives during a session to
+`.claude/settings.local.json`, which chantier doesn't touch.
+
+Subagents, commands, rules and workflows stay native files in the harness's
+own folders.
+
+### MCP servers
+
+MCP servers are declared once, in `chantier.toml`, and rendered for each
+harness: `.mcp.json` for Claude Code, `[mcp_servers]` in
+`.codex/config.toml` for Codex, and `.agents/mcp_config.json` for
+Antigravity. Each harness sees a server under its name in `chantier.toml`.
+
+### Secrets
+
+No secret is written into `chantier.toml` or into a rendered file: an agent
+working in the directory can read both. A secret is a reference to an
+environment variable, `{ env = "NAME" }`, wherever `chantier.toml` takes a
+value for a server's environment, a header or a bearer token.
+
+Each harness gets the reference in the form it understands:
+
+| In `chantier.toml` | Claude Code | Codex | Antigravity |
+|---|---|---|---|
+| `env.X = { env = "X" }` | `"X": "${X}"` | `env_vars = ["X"]` | launcher |
+| `env.X = { env = "Y" }` | `"X": "${Y}"` | launcher | launcher |
+| `headers.H = { env = "Y" }` | `"H": "${Y}"` | `env_http_headers` | skipped |
+| `bearer = { env = "Y" }` | `Authorization: Bearer ${Y}` | `bearer_token_env_var` | skipped |
+
+- **Launcher:** where a harness can't refer to an environment variable for a
+  command server, chantier renders the server as `chantier --dir <dir> mcp
+  exec <name>`. The launcher reads the server from `chantier.toml`, takes
+  each referenced variable from its own environment, and runs the server's
+  command with them. A variable that isn't set stops it with a message naming
+  the variable and the server.
+- **Skipped:** a URL server whose header or bearer token needs a secret
+  can't be rendered for a harness with no way to refer to one. chantier
+  leaves it out of that harness's file and says so when it renders. Servers
+  that sign in with OAuth need no secret in the configuration.
+
+The variables must be set in the environment the harness starts with: the
+shell's for a command-line harness, and the login session's for an app
+started from the desktop.
+
+## chantier.toml
+
+The manifest. Only chantier reads it.
+
+```toml
+# The spec version this directory follows.
+spec = 1
+
+# The harnesses chantier renders files for: claude-code, codex, antigravity.
+harnesses = ["claude-code", "codex", "antigravity"]
+
+[sessions]
+# Index the sessions started here (the default).
+record = true
+
+# One table per MCP server. A server runs a command or is reached at a URL,
+# never both.
+[mcp.servers.github]
+command = "github-mcp-server"
+args = ["stdio"]
+env = { GITHUB_TOOLSETS = "repos,issues", GITHUB_PERSONAL_ACCESS_TOKEN = { env = "GITHUB_TOKEN" } }
+
+[mcp.servers.figma]
+url = "https://mcp.figma.com/mcp"
+bearer = { env = "FIGMA_TOKEN" }
+# Only for these harnesses; every harness in `harnesses` when left out.
+only = ["claude-code", "codex"]
+
+# Copied into .claude/settings.json.
+[harnesses.claude-code.settings]
+permissions = { allow = ["Bash(git status:*)"] }
+
+# Copied into .codex/config.toml, beside its mcp_servers and hooks.
+[harnesses.codex.config]
+model_reasoning_effort = "high"
+```
+
+- `spec` is required. A chantier that doesn't know the version refuses to
+  render rather than guess.
+- `harnesses` defaults to every harness chantier supports.
+- A server has `command` (with optional `args`, `env` and `cwd`) or `url`
+  (with optional `headers` and `bearer`). `env` and `headers` values are
+  strings or environment references.
+
+## Rendering
+
+chantier renders on `chantier render` and at the end of `chantier init`. For
+each harness in `harnesses` it writes that harness's rendered files from the
+manifest, and records each file it wrote, with a hash of what it wrote, in
+the [state directory](#state).
+
+A rendered file belongs to chantier only while it is exactly what chantier
+last wrote:
+
+- **No record, but the file exists:** it is the user's. chantier stops,
+  says so, and writes nothing over it.
+- **Recorded, but changed since:** someone edited it by hand. chantier stops
+  and names the file; `chantier render --force` overwrites it.
+- **Recorded and unchanged:** chantier rewrites it, or removes it when the
+  manifest no longer calls for it (a harness dropped, its last server
+  removed).
+
+JSON has no comments, so the record, not a header in the file, is what marks
+a file as rendered. A rendered TOML file also starts with a comment naming
+`chantier.toml` as the place to change it.
+
+Rendered commands (the session hook, the launcher) call `chantier` with
+`--dir` and the chantier directory's absolute path, so they work whatever
+the harness's environment says about `CHANTIER_HOME`.
+
+## Sessions
+
+With `[sessions] record = true`, chantier adds a `SessionStart` hook to each
+harness's rendered settings that runs `chantier --dir <dir> sessions record
+<harness>`. The harness passes the hook a JSON description of the session on
+standard input, and the command appends an entry to the index:
+
+| Harness | Hook in | Session id | Resumed with |
+|---|---|---|---|
+| Claude Code | `.claude/settings.json` | `session_id` | `claude --resume <id>` |
+| Codex | `[hooks]` in `.codex/config.toml` | `session_id` | `codex resume <id>` |
+| Antigravity | `.agents/hooks.json` | `conversationId` | `agy -r <id>` |
+
+- The index is `sessions.jsonl` in the state directory, one JSON object a
+  line: `harness`, `id`, `dir` (the chantier directory), `started` (RFC
+  3339), and `transcript` and `title` when the harness gives them.
+- A session is indexed once, under the time it first started; a resumed or
+  compacted session doesn't add an entry. Subagent sessions aren't indexed
+  (Antigravity: a `conversationId` other than its `rootConversationId`).
+- `sessions record` prints nothing (Claude Code adds a `SessionStart`
+  hook's output to the session's context), never fails the session, and
+  returns quickly. A problem goes to chantier's log in the state directory.
+- An entry stays in the index when the harness has since deleted the
+  session's transcript; `chantier sessions` marks it as gone.
+
+## Trust
+
+Claude Code asks before it works in a new folder, and Codex and Antigravity
+load a directory's project config, MCP servers and hooks only once the user
+trusts it. The user trusts the chantier directory once in each harness.
+`chantier init` says so, and `chantier doctor` reports trust for each harness
+that records it in a file chantier can read.
+
+## State
+
+chantier keeps its own state outside the chantier directory, so agents
+working there never see or load it: in `$XDG_STATE_HOME/chantier`, or
+`~/.local/state/chantier` when `XDG_STATE_HOME` is unset, on macOS too.
+
+- `render.json`: the render record, keyed by the chantier directory's
+  absolute path.
+- `sessions.jsonl`: the session index.
+- `chantier.log`: problems from commands that must stay silent.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `chantier` | Opens the TUI. |
+| `chantier init` | Creates what is missing of the chantier directory: the directory, the git repository and its `.gitignore`, a starter `AGENTS.md`, `CLAUDE.md`, `.agents/skills/`, the `.claude/skills` symlink and `chantier.toml`. Then renders, and says what to trust in each harness. It never changes a file that exists, so running it again only puts back what is missing. |
+| `chantier render [--force]` | Writes the rendered files from `chantier.toml`, as [Rendering](#rendering) describes. |
+| `chantier doctor` | Checks the directory and says what to fix: the layout (the `CLAUDE.md` import, the skills symlink, the repository), rendered files changed by hand, `chantier` on the `PATH`, unset variables that secrets refer to, and trust. Exits non-zero when something needs fixing. |
+| `chantier sessions` | Lists the indexed sessions, newest first. |
+| `chantier sessions resume <id>` | Resumes a session in the chantier directory with its harness's resume command. A unique prefix of the id is enough. |
+
+Rendered files call two more, which aren't for users to run:
+`chantier sessions record <harness>` (the session hook) and
+`chantier mcp exec <name>` (the launcher).
+
+## The TUI
+
+The TUI is a front end to the files and commands above; it does nothing they
+don't define. Its first version configures skills and instructions:
+
+- Lists the skills in `.agents/skills/`, with each one's name and
+  description from its `SKILL.md`.
+- Opens `AGENTS.md`, `CLAUDE.md`, or a skill's `SKILL.md` in the user's
+  editor (`$VISUAL`, then `$EDITOR`).
+- Creates a skill from a name and a description, as
+  `.agents/skills/<name>/SKILL.md`.
+- Deletes a skill, after the user confirms.
+
+MCP servers, harnesses and harness settings are changed in `chantier.toml`,
+followed by `chantier render`, until the TUI covers them.
+
+## Reserved names
+
+Besides `chantier.toml`, chantier reserves a `sites/` directory in the
+chantier directory, for named chantier directories in a later version (a
+`research` one and an `infra` one, each with its own tools). Don't use the
+name for anything else.
