@@ -19,6 +19,19 @@ Needs Go 1.26 or later:
 go install github.com/chocs-cat/chantier/cmd/chantier@latest
 ```
 
+## Usage
+
+The chantier directory is `~/.chantier`. Set `CHANTIER_HOME` to an absolute
+path to move it, or pass `--dir <path>` for one run. For now `chantier`
+prints where the directory is:
+
+```console
+$ chantier
+/Users/you/.chantier
+$ CHANTIER_HOME=/srv/chantier chantier
+/srv/chantier
+```
+
 ## Development
 
 `make check` runs golangci-lint (with gofumpt and goimports) and the tests,
