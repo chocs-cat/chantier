@@ -1,0 +1,141 @@
+# Decisions
+
+Settled questions, so they aren't reopened by accident. Each entry says what
+was decided and why, and is cited from the docs and the code as `(DEC-n)`.
+
+- An entry is a choice that had real alternatives and that the maintainer
+  ruled on. Implementation details (wording, layout, internal structure) are
+  not entries: the code and its tests record them.
+- Add new entries at the end, numbered one past the greatest existing ID,
+  with the month they were settled.
+- To change one, discuss it first, then edit the entry in place (don't delete
+  it) and add one line: "Changed YYYY-MM: … because …". Update every doc and
+  code site that cites it. Never give a changed decision a new ID, and never
+  append "clarified" paragraphs: if the wording was unclear, fix the wording.
+
+Each entry has this shape:
+
+```markdown
+## DEC-1: <short title> (YYYY-MM)
+
+What was decided and why, in a paragraph or two: the alternatives it rules
+out and the reason they lost.
+
+*Where:* the docs that carry the rule, if any.
+```
+
+## DEC-1: Go and Bubble Tea for the command and the TUI (2026-12)
+
+chantier is written in Go, with Bubble Tea for the TUI, and ships as one
+binary per system, attached to each GitHub release. Python with Textual
+(installed with `uv tool install`), Rust with Ratatui, and TypeScript with
+Ink were the alternatives; Go gives a single binary that needs no language
+runtime on the user's machine.
+
+*Where:* `README.md` (Install), `AGENTS.md`.
+
+## DEC-2: Native files where harnesses agree, rendered files where they don't (2026-12)
+
+The chantier directory holds files in formats the harnesses already read
+(`AGENTS.md`, `.agents/skills/`) as native files the user edits, and renders
+from `chantier.toml` the files whose formats differ between harnesses (MCP
+servers) or that chantier adds to (its hooks). Keeping every file native
+would have meant maintaining each MCP server three times, in three formats;
+rendering every file would have put chantier between the user and files
+every harness already shares.
+
+*Where:* `docs/spec.md` (The directory, Rendering).
+
+## DEC-3: One chantier directory, with room for named ones later (2026-12)
+
+Spec version 1 has a single chantier directory, and reserves `sites/` inside
+it for named directories (a `research` one, an `infra` one) in a later
+version. Named directories from the start would have added a choice to every
+session before there is a need for it.
+
+*Where:* `docs/spec.md` (Reserved names).
+
+## DEC-4: chantier's state lives outside the chantier directory (2026-12)
+
+The render record, the session index and chantier's log live in
+`$XDG_STATE_HOME/chantier` (`~/.local/state/chantier`), on macOS too.
+Keeping them in a folder inside `~/.chantier` would have put them where every
+agent working there can read and load them.
+
+*Where:* `docs/spec.md` (State).
+
+## DEC-5: Secrets are environment references, with a launcher where a harness can't refer to one (2026-12)
+
+No secret is written into `chantier.toml` or a rendered file. A secret is
+`{ env = "NAME" }`, rendered in each harness's own reference form; where a
+harness has none for a command server (Antigravity, or Codex renaming a
+variable), chantier renders the server as `chantier mcp exec <name>`, which
+reads the variable at launch. A URL server needing a secret header is skipped
+for a harness that can't refer to one. Running every command server through
+the launcher was simpler but made every server depend on chantier being on
+the `PATH`; references alone would have dropped Antigravity's servers.
+
+*Where:* `docs/spec.md` (Secrets).
+
+## DEC-6: `CHANTIER_HOME` can move the chantier directory (2026-12)
+
+`CHANTIER_HOME`, an absolute path, moves the directory, and `--dir`
+overrides it; unset or empty means `~/.chantier`. Always using `~/.chantier`
+was more predictable for agents and tools looking for it, but left no way to
+relocate it for tests or unusual home layouts; rendered commands pass `--dir`
+so they don't depend on the harness's environment.
+
+*Where:* `docs/spec.md` (The directory), `internal/home`.
+
+## DEC-7: chantier indexes sessions in version 1 (2026-12)
+
+chantier records each session started in the chantier directory (harness,
+id, start time, transcript) and resumes one with its harness's resume
+command. Leaving it for a later version, or to the harnesses for good, was
+the alternative: each harness already lists its own sessions per directory,
+but none lists another harness's.
+
+*Where:* `docs/spec.md` (Sessions, Commands).
+
+## DEC-8: Sessions are captured by rendered `SessionStart` hooks, so `.claude/settings.json` is rendered (2026-12)
+
+Each harness gets a `SessionStart` hook running `chantier sessions record`,
+in its rendered settings. Claude Code's hooks live in `.claude/settings.json`,
+so that file is rendered too, and the user's own Claude Code settings move to
+`[harnesses.claude-code.settings]` in `chantier.toml`. Shipping the hook in
+chantier's Claude Code plugin would have kept `settings.json` native but left
+Claude Code sessions unindexed until the plugin exists and is enabled;
+reading each harness's session files needs no hooks but depends on private
+storage formats that change without notice, and Claude Code prunes them
+after 30 days.
+
+*Where:* `docs/spec.md` (Harness settings, Sessions).
+
+## DEC-9: `chantier init` makes the chantier directory a git repository (2026-12)
+
+Codex finds a project's root, and records its trust, by the nearest `.git`,
+and Antigravity looks for configuration up to the repository root, so a
+repository at `~/.chantier` keeps both inside it; it also versions the
+configuration. Leaving the repository to the user, or having none, let a
+`.git` higher up (a home directory under git) become the root. chantier never
+commits.
+
+*Where:* `docs/spec.md` (The directory, Commands).
+
+## DEC-10: `CLAUDE.md` imports `AGENTS.md` (2026-12)
+
+chantier creates a `CLAUDE.md` whose first line is `@AGENTS.md`. Claude Code
+reads `AGENTS.md` on its own only in recent versions, and only when no
+`CLAUDE.md` exists in the directory or above it; the import works in every
+case.
+
+*Where:* `docs/spec.md` (Instructions).
+
+## DEC-11: The TUI's first version configures skills and instructions only (2026-12)
+
+The first TUI lists, opens, creates and deletes skills, and opens `AGENTS.md`
+and `CLAUDE.md` in the user's editor. MCP servers, harnesses and sessions
+were candidates for the first version too; they are edited in
+`chantier.toml` and used through the commands until the TUI covers them.
+
+*Where:* `docs/spec.md` (The TUI).

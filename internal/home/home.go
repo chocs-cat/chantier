@@ -22,7 +22,8 @@ func In(userHome string) string {
 // Dir returns the chantier directory, as the spec's "The directory" section
 // defines it. A non-empty override (the --dir option) wins and is made
 // absolute against the current directory. Otherwise a non-empty CHANTIER_HOME
-// is used, and must be an absolute path. Otherwise it is ~/.chantier.
+// is used, and must be an absolute path. Otherwise it is ~/.chantier
+// (DEC-6).
 func Dir(override string) (string, error) {
 	if override != "" {
 		abs, err := filepath.Abs(override)
