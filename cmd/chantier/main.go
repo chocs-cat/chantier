@@ -8,9 +8,30 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime/debug"
+	"strings"
 
 	"github.com/chocs-cat/chantier/internal/home"
 )
+
+// version is set at release build time with -ldflags "-X main.version=…".
+// Builds without it (go install, go build) take it from the module's build
+// info instead.
+var version = ""
+
+// versionString returns the version to report, without a leading "v".
+func versionString() string {
+	v := version
+	if v == "" {
+		if info, ok := debug.ReadBuildInfo(); ok {
+			v = info.Main.Version
+		}
+	}
+	if v == "" || v == "(devel)" {
+		return "devel"
+	}
+	return strings.TrimPrefix(v, "v")
+}
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
@@ -21,11 +42,20 @@ func run(args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("chantier", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	dir := flags.String("dir", "", "use this chantier directory instead of $"+home.EnvVar+" or ~/"+home.DirName)
+	showVersion := flags.Bool("version", false, "print chantier's version and exit")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
 		}
 		return 2
+	}
+
+	if *showVersion {
+		if _, err := fmt.Fprintln(stdout, "chantier", versionString()); err != nil {
+			_, _ = fmt.Fprintln(stderr, "chantier:", err)
+			return 1
+		}
+		return 0
 	}
 
 	path, err := home.Dir(*dir)
