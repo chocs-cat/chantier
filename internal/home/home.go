@@ -52,7 +52,7 @@ func Dir(override string) (string, error) {
 // leads to: CHANTIER_HOME, or else ~/.chantier. The render record and the
 // rendered commands hold the path as it was given, so one directory must not go
 // by two. A path that can't be used is passed over, and dir is returned when
-// neither leads to the same directory.
+// neither leads to the same directory (DEC-24).
 func usual(dir string) string {
 	info, err := os.Stat(dir)
 	if err != nil {
@@ -76,7 +76,7 @@ func usual(dir string) string {
 // Command returns the chantier command for the user to run on the chantier
 // directory dir, an absolute path, as the spec's "Creating it" section defines
 // it: it names the directory, unless that is ~/.chantier and the command would
-// act there without it.
+// act there without it (DEC-23).
 func Command(dir, command string) string {
 	if userHome, err := os.UserHomeDir(); err == nil && dir == In(userHome) {
 		if found, err := Dir(""); err == nil && found == dir {

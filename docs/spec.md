@@ -30,7 +30,7 @@ an error (DEC-6). Every chantier tool honors it, and the `--dir <path>` option o
 `chantier` command overrides it; a relative `--dir` is taken from the current
 directory. When `--dir` leads to the same directory as an absolute
 `CHANTIER_HOME`, or else as `~/.chantier`, chantier uses that path instead of
-the one given. So when `~/.chantier` is a symbolic link, `chantier --dir .` run
+the one given (DEC-24). So when `~/.chantier` is a symbolic link, `chantier --dir .` run
 from the directory it leads to finds the same render record, and renders the
 same commands, as `chantier` alone.
 
@@ -120,7 +120,7 @@ directory, quoted for the shell, unless the directory is `~/.chantier` and the
 command would act there without it. So it can be copied as it is, whatever
 `--dir` or `CHANTIER_HOME` said. Text written into a file doesn't name the
 directory, which can be moved: a command there works in any chantier directory
-when it is run from it.
+when it is run from it (DEC-23).
 
 ### Instructions
 
@@ -413,7 +413,7 @@ two kinds:
 - A **note** is something chantier can't tell, or that needs no fixing.
 
 It exits with status 1 when there is a problem, and 0 when there is none,
-whatever the notes. One problem doesn't hide the others: with a
+whatever the notes (DEC-25). One problem doesn't hide the others: with a
 `chantier.toml` it can't read, it still checks what doesn't depend on it.
 
 These are problems:
@@ -450,7 +450,7 @@ symbolic links resolved:
 
 A file that is missing, or that chantier can't make sense of, is a note: the
 harness may not be installed, since a new manifest enables them all (DEC-14),
-or may have changed its format. Antigravity's file is its command line's; the
+or may have changed its format (DEC-26). Antigravity's file is its command line's; the
 app keeps its own record, which chantier doesn't read. Two approvals are always
 a note where they apply, since chantier can't reliably tell whether they were
 given: Codex's review of the session hook, and Claude Code's approval of the

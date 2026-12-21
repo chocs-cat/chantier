@@ -1,7 +1,7 @@
 // Package trust reads whether each harness trusts the chantier directory, from
 // the file the harness records that in, as the spec's "Checking it" section
 // lists them. It never changes those files, and says nothing of what else is in
-// them.
+// them (DEC-26).
 package trust
 
 import (

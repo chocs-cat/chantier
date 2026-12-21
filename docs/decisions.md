@@ -279,3 +279,55 @@ runs. chantier approves nothing on the user's behalf. Settled in #25;
 confirmed 2026-12-21.
 
 *Where:* `docs/spec.md` (Trust), `cmd/chantier`.
+
+## DEC-23: Commands chantier prints name the directory, and those it writes into files don't (2026-12)
+
+A command chantier tells the user to run includes `--dir` and the directory,
+unless that is `~/.chantier` and the plain command would act there. Always
+printing the short form would act on another directory when `--dir` or
+`CHANTIER_HOME` had chosen this one; always printing the long one would
+clutter the usual case. A command written into a starter file is
+`chantier --dir . render`, run from the directory: a path there would be
+wrong once the directory moves, and a plain `chantier render` could act on
+another one. Settled in #26; confirmed 2026-12-21.
+
+*Where:* `docs/spec.md` (Creating it), `internal/home`.
+
+## DEC-24: `--dir` uses the directory's usual path when it leads there (2026-12)
+
+When `--dir` leads to the same directory as `CHANTIER_HOME`, or else as
+`~/.chantier`, through a link for example, chantier uses that path. The render
+record and the rendered commands hold the path, so taking `--dir` as given
+would have let one directory go by two, and made the command in the starter
+files (DEC-23) fail when `~/.chantier` is a symbolic link. Settled in #26;
+confirmed 2026-12-21.
+
+*Where:* `docs/spec.md` (The directory), `internal/home`.
+
+## DEC-25: `chantier doctor` fails on whatever a render would change (2026-12)
+
+`doctor` exits with status 1 for a problem, and never for a note. Any file
+`chantier render` would write, remove or stop on is a problem, even one that
+is only out of date: as a note, it would leave a harness running an old
+configuration while `doctor` reported success. `doctor` only reports: it fixes
+nothing itself, and doesn't wait for a render that is running. Settled in #27;
+confirmed 2026-12-21.
+
+*Where:* `docs/spec.md` (Checking it), `cmd/chantier`.
+
+## DEC-26: `chantier doctor` reads trust from each harness's own file (2026-12)
+
+An enabled harness whose record can be read and doesn't trust the directory is
+a problem, and so is a record with no entry for trust at all. A record that is
+missing or can't be understood is a note: `init` enables every harness,
+installed or not (DEC-14), so a problem there would make `doctor` fail for
+good on a machine without all three. Making trust always a note would have
+hidden the likeliest reason a harness ignores the directory. The cost is
+depending on files the harnesses may change.
+
+Codex's review of the session hook and Claude Code's approval of the servers
+in `.mcp.json` are always notes: chantier can't read them reliably, and a
+wrong "approved" would hide a hook or a server that never runs. Settled in #27
+and #28; confirmed 2026-12-21.
+
+*Where:* `docs/spec.md` (Checking it), `internal/trust`, `cmd/chantier`.

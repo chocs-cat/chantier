@@ -53,7 +53,7 @@ func diagnose(dirFlag string, args []string, stdout, stderr io.Writer) int {
 
 // findings are what is wrong with a chantier directory, and what chantier
 // can't tell or needs no fixing, as the spec's "Checking it" section defines
-// them.
+// them (DEC-25).
 type findings struct {
 	problems, notes []string
 }
@@ -193,6 +193,8 @@ var harnessTexts = map[string]struct{ title, command, accept, besides string }{
 	},
 }
 
+// checkTrust reports a record that can't be read as a note, not a problem
+// (DEC-26).
 func (f *findings) checkTrust(dir string, m *manifest.Manifest) {
 	servers, _ := render.Servers(m)
 	for _, name := range harness.Names() {
