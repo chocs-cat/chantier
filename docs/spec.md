@@ -113,8 +113,12 @@ into the file as it is:
 
 That is where Claude Code's permissions, enabled plugins and the user's own
 hooks go. Hooks the user declares come first, and chantier's hook is added
-after them. Claude Code writes the approvals a user gives during a session to
-`.claude/settings.local.json`, which chantier doesn't touch.
+after them. Antigravity's file names each hook, and chantier's is named
+`chantier`: a hook the user declares under that name is an error, and so is a
+`hooks` or `mcp_servers` table that chantier can't add its own entries to
+because it has another type. Claude Code writes the approvals a user gives
+during a session to `.claude/settings.local.json`, which chantier doesn't
+touch.
 
 Subagents, commands, rules and workflows stay native files in the harness's
 own folders.
@@ -143,21 +147,28 @@ Each harness gets the reference in the form it understands:
 | `bearer = { env = "Y" }` | `Authorization: Bearer ${Y}` | `bearer_token_env_var` | skipped |
 
 - **Launcher:** where a harness can't refer to an environment variable for a
-  command server, chantier renders the server as `chantier --dir <dir> mcp
-  exec <name>`. The launcher reads the server from `chantier.toml`, takes
-  each referenced variable from its own environment, and runs the server's
-  command with them, beside the rest of that environment. A variable that
-  isn't set stops it with a message naming the variable and the server; one
-  set to an empty string counts as set. The server gets the launcher's
+  command server, or can't start one in its `cwd` (Claude Code ignores that
+  setting in `.mcp.json`), chantier renders the server as `chantier --dir
+  <dir> mcp exec <name>`. The launcher reads the server from `chantier.toml`,
+  takes each referenced variable from its own environment, and runs the
+  server's command with them, beside the rest of that environment. A variable
+  that isn't set stops it with a message naming the variable and the server;
+  one set to an empty string counts as set. The server gets the launcher's
   standard input, output and error, and its exit status is the launcher's.
-  The launcher's own messages go to standard error, since standard output
-  carries the protocol. Codex passes a command server only a few basic
+  With a `cwd`, it also gets that directory as `PWD`, unless its `env` sets
+  `PWD`. The launcher's own messages go to standard error, since standard
+  output carries the protocol. Codex passes a command server only a few basic
   variables, so there the rendered launcher also lists the ones it needs in
   `env_vars`.
 - **Skipped:** a URL server whose header or bearer token needs a secret
   can't be rendered for a harness with no way to refer to one. chantier
   leaves it out of that harness's file and says so when it renders. Servers
   that sign in with OAuth need no secret in the configuration.
+
+Claude Code reads some variables as empty in a URL server's headers, so that
+a project can't send them anywhere: its own credentials, cloud providers'
+and others, such as `NPM_TOKEN`. For those, refer to a variable with a name
+of your own.
 
 The variables must be set in the environment the harness starts with: the
 shell's for a command-line harness, and the login session's for an app
@@ -235,30 +246,46 @@ model_reasoning_effort = "high"
 chantier renders on `chantier render` and at the end of `chantier init`. For
 each enabled harness it writes that harness's rendered files from the
 manifest, and records each file it wrote, with a hash of what it wrote, in
-the [state directory](#state).
+the [state directory](#state). A file that would hold nothing isn't written:
+a harness with no server has no MCP file, and one with no settings of the
+user's and no session hook has no settings file.
+
+A TOML date, time, infinity or NaN in a table copied into a JSON file is an
+error that names the key, since JSON has no such values: nothing is rendered.
 
 A rendered file belongs to chantier only while it is exactly what chantier
 last wrote:
 
 - **No record, but the file exists:** it is the user's. chantier stops and
-  names the file, unless it already holds exactly what chantier would write;
-  then chantier records it as its own.
+  names the file if the manifest calls for one there, and otherwise leaves it
+  alone.
 - **Recorded, but changed since:** someone edited it by hand. chantier stops
-  and names the file.
+  and names the file, even when the manifest no longer calls for it.
 - **Recorded and unchanged:** chantier rewrites it, or removes it when the
   manifest no longer calls for it (a harness dropped, its last server
   removed).
 - **Recorded, but missing:** chantier writes it again, if the manifest still
   calls for it.
 
+A file that already holds exactly what chantier would write never stops it,
+recorded or not: chantier records it as its own. So a render that was
+interrupted can be run again.
+
+A symbolic link in a rendered file's place is the user's, wherever it points
+and whatever it holds: chantier never writes through one.
+
 chantier checks every file before it writes any: when one stops it, it names
 all that would, and changes nothing.
 
 `chantier render --force` goes ahead in the first two cases. It first copies
-each file it is about to overwrite or remove to `backups/` in the state
-directory, readable only by the user since the file may hold secrets, and
-says where the copy is (DEC-12). If it can't make the copy, it leaves the
-file alone and stops. chantier never deletes a backup.
+each file in the way that it is about to overwrite or remove to `backups/` in
+the state directory, readable only by the user since the file may hold
+secrets, and says where the copy is (DEC-12). It makes every copy before it
+changes anything, and if it can't make one, it stops with every file as it
+was. For a symbolic link, it copies what the link points to, then replaces
+the link and leaves its target alone. A directory in a rendered file's place
+stops chantier even with `--force`. chantier never deletes or overwrites a
+backup.
 
 JSON has no comments, so the record, not a header in the file, is what marks
 a file as rendered. A rendered TOML file also starts with a comment naming
@@ -328,8 +355,13 @@ working there never see or load it (DEC-4): in `$XDG_STATE_HOME/chantier`, or
 absolute path, on macOS too. What chantier creates there is readable only by
 the user, since it says what they worked on.
 
-- `render.json`: the render record, keyed by the chantier directory's
-  absolute path.
+- `render.json`: the render record, a JSON object keyed by the chantier
+  directory's absolute path. Each value is an object with an entry per file
+  chantier wrote there: its path relative to the directory, with `/`
+  separators, and `sha256:` followed by the hash of its contents in lowercase
+  hex. chantier stops rather than replace a record it can't read. Renders
+  running at once, in the same directory or another, lose none of each
+  other's entries.
 - `sessions.jsonl`: the session index.
 - `backups/`: copies of the files `chantier render --force` replaced.
 - `chantier.log`: problems from commands that must stay silent.
