@@ -1,6 +1,6 @@
 // Command chantier manages the chantier directory. For now it prints where
-// that directory is, records sessions for the harnesses' session hooks, and
-// launches MCP servers for them.
+// that directory is, renders the files harnesses read there, records sessions
+// for the harnesses' session hooks, and launches MCP servers for them.
 package main
 
 import (
@@ -62,6 +62,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	command := flags.Args()
 	switch {
 	case len(command) == 0:
+	case command[0] == "render":
+		return renderFiles(*dir, command[1:], stdout, stderr)
 	case len(command) >= 2 && command[0] == "sessions" && command[1] == "record":
 		recordSession(*dir, command[2:], stdin)
 		return 0

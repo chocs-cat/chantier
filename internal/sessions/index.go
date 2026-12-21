@@ -5,12 +5,12 @@ package sessions
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
 	"time"
 
+	"github.com/chocs-cat/chantier/internal/flock"
 	"github.com/chocs-cat/chantier/internal/state"
 )
 
@@ -27,12 +27,6 @@ type Entry struct {
 	Transcript string    `json:"transcript,omitempty"`
 	Title      string    `json:"title,omitempty"`
 }
-
-// errLocked is what tryLock returns while another process holds the lock.
-var errLocked = errors.New("locked by another process")
-
-// lockRetry is how long Add waits between attempts to lock the index.
-const lockRetry = 5 * time.Millisecond
 
 // Add appends the session to the index at path, creating the file when it is
 // missing. A session already there, identified by its harness and id, is left
@@ -55,7 +49,7 @@ func Add(path string, entry Entry, wait time.Duration) (err error) {
 			err = fmt.Errorf("close the session index: %w", closeErr)
 		}
 	}()
-	if err := lock(f, wait); err != nil {
+	if err := flock.Lock(f, wait); err != nil {
 		return fmt.Errorf("lock the session index: %w", err)
 	}
 
@@ -91,17 +85,4 @@ func contains(index []byte, harness, id string) bool {
 		}
 	}
 	return false
-}
-
-// lock takes the exclusive lock on f, trying at least once and for no longer
-// than wait.
-func lock(f *os.File, wait time.Duration) error {
-	deadline := time.Now().Add(wait)
-	for {
-		err := tryLock(f)
-		if !errors.Is(err, errLocked) || !time.Now().Before(deadline) {
-			return err
-		}
-		time.Sleep(lockRetry)
-	}
 }

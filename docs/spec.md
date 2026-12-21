@@ -272,7 +272,9 @@ recorded or not: chantier records it as its own. So a render that was
 interrupted can be run again.
 
 A symbolic link in a rendered file's place is the user's, wherever it points
-and whatever it holds: chantier never writes through one.
+and whatever it holds: chantier never writes through one. When the folder
+a file is to be written to or removed from (`.claude/`, `.codex/` or
+`.agents/`) is itself a link, or isn't a directory, chantier stops too.
 
 chantier checks every file before it writes any: when one stops it, it names
 all that would, and changes nothing.
@@ -363,7 +365,10 @@ the user, since it says what they worked on.
   separators, and `sha256:` followed by the hash of its contents in lowercase
   hex. chantier stops rather than replace a record it can't read. Renders
   running at once, in the same directory or another, lose none of each
-  other's entries.
+  other's entries: each holds an exclusive `flock` on `render.lock` from
+  before it reads the manifest until it is done, and replaces the record in one
+  step.
+- `render.lock`: an empty file, there only to be locked.
 - `sessions.jsonl`: the session index.
 - `backups/`: copies of the files `chantier render --force` replaced.
 - `chantier.log`: problems from commands that must stay silent.

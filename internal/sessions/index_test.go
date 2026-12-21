@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/chocs-cat/chantier/internal/flock"
 )
 
 // wait is long enough that only a lock never released runs it out.
@@ -119,12 +121,12 @@ func TestAddGivesUpOnALockedIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = holder.Close() }()
-	if err := tryLock(holder); err != nil {
+	if err := flock.Lock(holder, 0); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := Add(path, session("a"), 0); !errors.Is(err, errLocked) {
-		t.Errorf("Add() error = %v, want %v", err, errLocked)
+	if err := Add(path, session("a"), 0); !errors.Is(err, flock.ErrLocked) {
+		t.Errorf("Add() error = %v, want %v", err, flock.ErrLocked)
 	}
 	if got := readIndex(t, path); got != "" {
 		t.Errorf("index holds %q, want nothing", got)
