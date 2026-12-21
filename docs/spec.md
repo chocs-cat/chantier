@@ -146,8 +146,14 @@ Each harness gets the reference in the form it understands:
   command server, chantier renders the server as `chantier --dir <dir> mcp
   exec <name>`. The launcher reads the server from `chantier.toml`, takes
   each referenced variable from its own environment, and runs the server's
-  command with them. A variable that isn't set stops it with a message naming
-  the variable and the server.
+  command with them, beside the rest of that environment. A variable that
+  isn't set stops it with a message naming the variable and the server; one
+  set to an empty string counts as set. The server gets the launcher's
+  standard input, output and error, and its exit status is the launcher's.
+  The launcher's own messages go to standard error, since standard output
+  carries the protocol. Codex passes a command server only a few basic
+  variables, so there the rendered launcher also lists the ones it needs in
+  `env_vars`.
 - **Skipped:** a URL server whose header or bearer token needs a secret
   can't be rendered for a harness with no way to refer to one. chantier
   leaves it out of that harness's file and says so when it renders. Servers
@@ -198,9 +204,20 @@ model_reasoning_effort = "high"
   render rather than guess.
 - `harnesses` defaults to every harness chantier supports. The manifest
   `chantier init` writes names them all, whichever are installed (DEC-14).
+  Here and in a server's `only`, a name chantier doesn't know is an error,
+  and an empty list means no harness.
+- A server's name has only letters, digits, hyphens and underscores, which
+  every harness accepts.
 - A server has `command` (with optional `args`, `env` and `cwd`) or `url`
-  (with optional `headers` and `bearer`). `env` and `headers` values are
-  strings or environment references.
+  (with optional `headers` and `bearer`). One with both, with neither, or
+  with an option of the other kind is an error. `env` and `headers` values
+  are strings or environment references. `bearer` is always a reference,
+  since a token is a secret, and can't be combined with an `Authorization`
+  header.
+- `cwd` is the directory the command runs in: an absolute path, or one
+  relative to the chantier directory.
+- An environment variable's name has only letters, digits and underscores,
+  and doesn't start with a digit.
 - A string is passed on as it is, so every harness must read it the same way:
   one containing `${`, which only some harnesses expand, is an error in a
   server's table. Use an environment reference instead.
@@ -208,6 +225,8 @@ model_reasoning_effort = "high"
   nothing is rendered (DEC-13). The tables copied into a harness's file are
   the exception: chantier doesn't check what is in them, except that a server
   declared both there and under `[mcp.servers]` is an error.
+- The launcher reads the manifest by the same rules, so an error anywhere in
+  it stops the launcher too.
 
 ## Rendering
 
