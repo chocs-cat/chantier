@@ -85,7 +85,7 @@ layout doesn't list is the user's, and chantier leaves it alone.
 The `.gitignore` that `chantier init` writes ignores the rendered files, the
 harness files above, and `.chantier-*.tmp`, the temporary files a render that
 was cut short can leave beside the ones it was writing. It ignores nothing
-else.
+else (DEC-21).
 
 ### Creating it
 
@@ -94,8 +94,8 @@ repository, `.gitignore`, `AGENTS.md`, `CLAUDE.md`, `.agents/skills/`, the
 `.claude/skills` symlink and `chantier.toml`. Then it renders, by the rules in
 [Rendering](#rendering), and says what to trust (see [Trust](#trust)).
 
-- It never changes what exists: anything already in an entry's place, a
-  symbolic link that leads nowhere included, stays as it is. When what is
+- It never changes what exists (DEC-20): anything already in an entry's place,
+  a symbolic link that leads nowhere included, stays as it is. When what is
   there keeps the directory from working as described here (a `CLAUDE.md`
   that doesn't import `AGENTS.md`, a `.claude/skills` that leads elsewhere, a
   `.gitignore` that misses a rendered file), `init` says so and goes on.
@@ -108,8 +108,15 @@ repository, `.gitignore`, `AGENTS.md`, `CLAUDE.md`, `.agents/skills/`, the
   `init` stops before it creates anything, as a render would. The chantier
   directory itself may be a link to a directory.
 - `init` never forces a render. When files in the way stop it, what `init`
-  created stays, and it names the files and `chantier render --force`, and
-  fails.
+  created stays, and it fails, naming the files, `chantier render --force`,
+  and running `init` again after that for what to trust.
+
+A command that chantier tells the user to run includes `--dir` and the
+directory, quoted for the shell, unless the directory is `~/.chantier` and the
+command would act there without it. So it can be copied as it is, whatever
+`--dir` or `CHANTIER_HOME` said. Text written into a file doesn't name the
+directory, which can be moved: a command there works in any chantier directory
+when it is run from it.
 
 ### Instructions
 
@@ -305,7 +312,8 @@ interrupted can be run again.
 A symbolic link in a rendered file's place is the user's, wherever it points
 and whatever it holds: chantier never writes through one. When the folder
 a file is to be written to or removed from (`.claude/`, `.codex/` or
-`.agents/`) is itself a link, or isn't a directory, chantier stops too.
+`.agents/`) is itself a link, or isn't a directory, chantier stops too
+(DEC-17).
 
 chantier checks every file before it writes any: when one stops it, it names
 all that would, and changes nothing.
@@ -318,8 +326,8 @@ anything, and if it can't make one, it stops with every file as it was. For a
 symbolic link, it copies the file the link points to, then replaces the link
 and leaves its target alone. A directory in a rendered file's place stops
 chantier even with `--force`, and so does a link that doesn't lead to a file,
-or a file whose folder is a link or isn't a directory. chantier never deletes
-or overwrites a backup.
+or a file whose folder is a link or isn't a directory (DEC-17). chantier never
+deletes or overwrites a backup.
 
 JSON has no comments, so the record, not a header in the file, is what marks
 a file as rendered. A rendered TOML file also starts with a comment naming
@@ -336,8 +344,8 @@ chantier indexes the sessions started in the chantier directory (DEC-7).
 With `[sessions] record = true`, it adds a `SessionStart` hook to each
 harness's rendered settings that runs `chantier --dir <dir> sessions record
 <harness>`, with `<dir>` quoted for the shell that runs it and a timeout of 10
-seconds. The harness passes the hook a JSON description of the session on
-standard input, and the command appends an entry to the index:
+seconds (DEC-19). The harness passes the hook a JSON description of the
+session on standard input, and the command appends an entry to the index:
 
 | Harness | Hook in | Session id | Resumed with |
 |---|---|---|---|
@@ -387,7 +395,7 @@ Claude Code also asks the user to approve the servers in `.mcp.json` before
 an interactive session first uses them, apart from trusting the folder.
 `chantier init` says this as well. It gives these instructions for each
 enabled harness every time it succeeds, since it can't always tell what the
-user has already approved.
+user has already approved (DEC-22).
 
 ## State
 
@@ -405,7 +413,7 @@ the user, since it says what they worked on.
   running at once, in the same directory or another, lose none of each
   other's entries: each holds an exclusive `flock` on `render.lock` from
   before it reads the manifest until it is done, and replaces the record in one
-  step.
+  step (DEC-18).
 - `render.lock`: an empty file, there only to be locked.
 - `sessions.jsonl`: the session index.
 - `backups/`: copies of the files `chantier render --force` replaced.
