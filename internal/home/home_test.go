@@ -1,6 +1,7 @@
 package home
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -96,5 +97,55 @@ func TestDirRelativeOverrideIsMadeAbsolute(t *testing.T) {
 	}
 	if want := filepath.Join(wantDir, "sub"); got != want {
 		t.Errorf("Dir(%q) = %q, want %q", "sub", got, want)
+	}
+}
+
+// --dir gives way to the path chantier uses without it when both lead to the
+// same directory, and only then.
+func TestDirUsesTheUsualPath(t *testing.T) {
+	userHome := setHome(t)
+	standard := filepath.Join(userHome, DirName)
+	base := t.TempDir()
+	linked, other := filepath.Join(base, "linked"), filepath.Join(base, "other")
+	for _, dir := range []string{linked, other} {
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	envLink, dangling := filepath.Join(base, "env"), filepath.Join(base, "dangling")
+	missing := filepath.Join(base, "missing")
+	for link, target := range map[string]string{standard: linked, envLink: linked, dangling: missing} {
+		if err := os.Symlink(target, link); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	tests := []struct {
+		name     string
+		env      string
+		override string
+		want     string
+	}{
+		{"~/.chantier", "", linked, standard},
+		{"CHANTIER_HOME before ~/.chantier", envLink, linked, envLink},
+		{"CHANTIER_HOME elsewhere", other, linked, standard},
+		{"CHANTIER_HOME relative", "relative", linked, standard},
+		{"CHANTIER_HOME dangling", dangling, linked, standard},
+		{"neither", envLink, other, other},
+		{"neither, CHANTIER_HOME relative", "relative", other, other},
+		{"not there yet", envLink, missing, missing},
+		{"not there yet, CHANTIER_HOME dangling", dangling, missing, missing},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv(EnvVar, tt.env)
+			got, err := Dir(tt.override)
+			if err != nil {
+				t.Fatalf("Dir(%q) error: %v", tt.override, err)
+			}
+			if got != tt.want {
+				t.Errorf("Dir(%q) = %q, want %q", tt.override, got, tt.want)
+			}
+		})
 	}
 }

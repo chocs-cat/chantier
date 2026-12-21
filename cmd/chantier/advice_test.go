@@ -1,6 +1,7 @@
 package main
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -179,5 +180,39 @@ func TestCommandsInStarterFiles(t *testing.T) {
 	}
 	if _, err := os.Lstat(standard); !os.IsNotExist(err) {
 		t.Errorf("the commands made something of %s", standard)
+	}
+}
+
+// A harness starts its shells at the directory's real path, so the command in
+// the starter files has to work there when chantier's own path is a link.
+func TestStarterCommandWhereTheLinkLeads(t *testing.T) {
+	for _, name := range []string{"~/.chantier", home.EnvVar} {
+		t.Run(name, func(t *testing.T) {
+			link, stateDir := initHome(t)
+			setting := ""
+			if name == home.EnvVar {
+				link = filepath.Join(t.TempDir(), "link")
+				t.Setenv(home.EnvVar, link)
+				setting = home.EnvVar + "=" + shell.Quote(link) + " "
+			}
+			target, err := filepath.EvalSymlinks(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			symlink(t, target, link)
+			initIn(t, 0, "init")
+			commands := printedCommands(read(t, filepath.Join(target, "AGENTS.md")))
+			if len(commands) != 1 {
+				t.Fatalf("AGENTS.md names the commands %q, want one", commands)
+			}
+
+			before := tree(t, target, stateDir)
+			for _, command := range []string{commands[0], "chantier render"} {
+				runInShellAt(t, target, setting+command)
+				if after := tree(t, target, stateDir); !maps.Equal(after, before) {
+					t.Errorf("%s changed the directory or the state: %v, want %v", command, after, before)
+				}
+			}
+		})
 	}
 }

@@ -23,16 +23,17 @@ func In(userHome string) string {
 
 // Dir returns the chantier directory, as the spec's "The directory" section
 // defines it. A non-empty override (the --dir option) wins and is made
-// absolute against the current directory. Otherwise a non-empty CHANTIER_HOME
-// is used, and must be an absolute path. Otherwise it is ~/.chantier
-// (DEC-6).
+// absolute against the current directory; when it leads to the same directory
+// as CHANTIER_HOME or ~/.chantier, that path is returned instead. Otherwise a
+// non-empty CHANTIER_HOME is used, and must be an absolute path. Otherwise it
+// is ~/.chantier (DEC-6).
 func Dir(override string) (string, error) {
 	if override != "" {
 		abs, err := filepath.Abs(override)
 		if err != nil {
 			return "", fmt.Errorf("resolve --dir %q: %w", override, err)
 		}
-		return abs, nil
+		return usual(abs), nil
 	}
 	if env := os.Getenv(EnvVar); env != "" {
 		if !filepath.IsAbs(env) {
@@ -45,6 +46,31 @@ func Dir(override string) (string, error) {
 		return "", err
 	}
 	return In(userHome), nil
+}
+
+// usual returns the path chantier uses without --dir for the directory dir
+// leads to: CHANTIER_HOME, or else ~/.chantier. The render record and the
+// rendered commands hold the path as it was given, so one directory must not go
+// by two. A path that can't be used is passed over, and dir is returned when
+// neither leads to the same directory.
+func usual(dir string) string {
+	info, err := os.Stat(dir)
+	if err != nil {
+		return dir
+	}
+	var candidates []string
+	if env := os.Getenv(EnvVar); filepath.IsAbs(env) {
+		candidates = append(candidates, filepath.Clean(env))
+	}
+	if userHome, err := os.UserHomeDir(); err == nil {
+		candidates = append(candidates, In(userHome))
+	}
+	for _, candidate := range candidates {
+		if found, err := os.Stat(candidate); err == nil && os.SameFile(info, found) {
+			return candidate
+		}
+	}
+	return dir
 }
 
 // Command returns the chantier command for the user to run on the chantier
