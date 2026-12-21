@@ -262,11 +262,14 @@ standard input, and the command appends an entry to the index:
 | Antigravity | `.agents/hooks.json` | `conversationId` | `agy -r <id>` |
 
 - The index is `sessions.jsonl` in the state directory, one JSON object a
-  line: `harness`, `id`, `dir` (the chantier directory), `started` (RFC
-  3339), and `transcript` and `title` when the harness gives them.
+  line: `harness` (its name in `chantier.toml`), `id`, `dir` (the chantier
+  directory), `started` (RFC 3339), and `transcript` (an absolute path) and
+  `title` when the harness gives them.
 - A session is indexed once, under the time it first started; a resumed or
-  compacted session doesn't add an entry. Subagent sessions aren't indexed
-  (Antigravity: a `conversationId` other than its `rootConversationId`).
+  compacted session doesn't add an entry, even when its start wasn't
+  recorded. A session forked from another is a new one. Subagent sessions
+  aren't indexed (Antigravity: a `conversationId` other than its
+  `rootConversationId`).
 - `sessions record` prints nothing (Claude Code adds a `SessionStart`
   hook's output to the session's context), never fails the session, and
   returns quickly. A problem goes to chantier's log in the state directory.
@@ -289,7 +292,9 @@ session hook, and its sessions aren't indexed; `chantier init` says this too.
 
 chantier keeps its own state outside the chantier directory, so agents
 working there never see or load it (DEC-4): in `$XDG_STATE_HOME/chantier`, or
-`~/.local/state/chantier` when `XDG_STATE_HOME` is unset, on macOS too.
+`~/.local/state/chantier` when `XDG_STATE_HOME` is unset, empty or not an
+absolute path, on macOS too. What chantier creates there is readable only by
+the user, since it says what they worked on.
 
 - `render.json`: the render record, keyed by the chantier directory's
   absolute path.
