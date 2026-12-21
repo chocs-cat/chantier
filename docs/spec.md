@@ -389,7 +389,7 @@ Claude Code asks before it works in a new folder, and Codex and Antigravity
 load a directory's project config, MCP servers and hooks only once the user
 trusts it. The user trusts the chantier directory once in each harness.
 `chantier init` says so, and `chantier doctor` reports trust for each harness
-that records it in a file chantier can read.
+that records it in a file chantier can read (see [Checking it](#checking-it)).
 
 Codex also asks the user to review each hook before it first runs, and again
 when the hook's definition changes. Until then it doesn't run chantier's
@@ -400,6 +400,65 @@ an interactive session first uses them, apart from trusting the folder.
 `chantier init` says this as well. It gives these instructions for each
 enabled harness every time it succeeds, since it can't always tell what the
 user has already approved (DEC-22).
+
+## Checking it
+
+`chantier doctor` checks the chantier directory and changes nothing, in the
+directory, in the state directory or in a harness's own files. It doesn't wait
+for a render that is running. It prints what it finds on standard output, of
+two kinds:
+
+- A **problem** needs fixing. It names what is wrong and how to fix it, with
+  the command to run where there is one.
+- A **note** is something chantier can't tell, or that needs no fixing.
+
+It exits with status 1 when there is a problem, and 0 when there is none,
+whatever the notes. One problem doesn't hide the others: with a
+`chantier.toml` it can't read, it still checks what doesn't depend on it.
+
+These are problems:
+
+- **Layout:** no chantier directory, `chantier.toml` or repository; anything
+  that `chantier init` would stop on or say keeps the directory from working
+  (see [Creating it](#creating-it)); a rendered file that git doesn't ignore,
+  for want of a `.gitignore` too. The other entries are optional, but when
+  Claude Code is enabled, an `AGENTS.md` without a `CLAUDE.md` is a problem,
+  and so is an `.agents/skills/` without a `.claude/skills`.
+- **Rendering:** an error in `chantier.toml` or in the render record, and any
+  file that `chantier render` would write, remove or stop on: one changed by
+  hand, one that is missing, one from before the last change to
+  `chantier.toml`.
+- **`PATH`:** no `chantier` on it, since rendered files call it by name.
+- **Variables:** one that isn't set, though a server rendered for at least one
+  harness refers to it. The problem names the variable and the server.
+- **Trust:** an enabled harness whose record can be read, and doesn't say that
+  the directory is trusted.
+
+`doctor` sees the `PATH` and the variables of the shell it runs in. A harness
+started from the desktop may have others, so a problem with either says where
+chantier looked.
+
+Trust is read from the file where each harness records it, and an entry counts
+when it has the chantier directory's path, as chantier uses it or with its
+symbolic links resolved:
+
+| Harness | File | Trusted when |
+|---|---|---|
+| Claude Code | `.claude.json` in `$CLAUDE_CONFIG_DIR`, or else in the home directory | `projects["<path>"].hasTrustDialogAccepted` is `true` |
+| Codex | `config.toml` in `$CODEX_HOME`, or else in `~/.codex` | `projects."<path>".trust_level` is `"trusted"` |
+| Antigravity | `~/.gemini/antigravity-cli/settings.json` | `trustedWorkspaces` lists the path |
+
+A file that is missing, or that chantier can't make sense of, is a note: the
+harness may not be installed, since a new manifest enables them all (DEC-14),
+or may have changed its format. Antigravity's file is its command line's; the
+app keeps its own record, which chantier doesn't read. Two approvals are always
+a note where they apply, since chantier can't reliably tell whether they were
+given: Codex's review of the session hook, and Claude Code's approval of the
+servers in `.mcp.json`. A server left out of a harness's file because of its
+secret (see [Secrets](#secrets)) is a note too.
+
+What `doctor` prints never includes the value of a variable, or anything else
+from a harness's file.
 
 ## State
 
@@ -430,7 +489,7 @@ the user, since it says what they worked on.
 | `chantier` | Opens the TUI. |
 | `chantier init` | Creates what is missing of the chantier directory, as [Creating it](#creating-it) describes, then renders and says what to trust in each harness. It never changes what the user has there, so running it again only puts back what is missing and renders. |
 | `chantier render [--force]` | Writes the rendered files from `chantier.toml`, as [Rendering](#rendering) describes. |
-| `chantier doctor` | Checks the directory and says what to fix: the layout (the `CLAUDE.md` import, the skills symlink, the repository), rendered files changed by hand, `chantier` on the `PATH`, unset variables that secrets refer to, and trust. Exits non-zero when something needs fixing. |
+| `chantier doctor` | Checks the layout, the rendered files, `chantier` on the `PATH`, the variables that secrets refer to, and trust, as [Checking it](#checking-it) describes, and says what to fix. Exits non-zero when something needs fixing. |
 | `chantier sessions` | Lists the indexed sessions, newest first. |
 | `chantier sessions resume <id>` | Resumes a session in the chantier directory with its harness's resume command. A unique prefix of the id is enough. |
 | `chantier --version` | Prints `chantier` and its version, such as `chantier 0.2.0`, and exits. |
