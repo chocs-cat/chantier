@@ -139,3 +139,33 @@ were candidates for the first version too; they are edited in
 `chantier.toml` and used through the commands until the TUI covers them.
 
 *Where:* `docs/spec.md` (The TUI).
+
+## DEC-12: `chantier render --force` backs up what it replaces (2026-12)
+
+`--force` takes over any file in the way of a rendered one, whether the user
+wrote it or edited chantier's, and first copies it to `backups/` in the state
+directory. Refusing to touch a file chantier never wrote was safer but left
+the user to move it by hand when adopting an existing directory; overwriting
+without a copy could lose a file git ignores. The copies stay out of the
+chantier directory because they may hold secrets and agents read it (DEC-4,
+DEC-5).
+
+*Where:* `docs/spec.md` (Rendering, State).
+
+## DEC-13: An unknown setting in `chantier.toml` is an error (2026-12)
+
+chantier names a key it doesn't recognize and renders nothing. Warning and
+carrying on was more forgiving between versions, but a misspelled `only`
+would give a server to every harness with just a warning. The tables copied
+into a harness's own file aren't checked, since the harness defines them.
+
+*Where:* `docs/spec.md` (chantier.toml).
+
+## DEC-14: `chantier init` turns on every supported harness (2026-12)
+
+A new `chantier.toml` lists every harness chantier supports, installed or
+not, so `init` gives the same result on every machine and a harness installed
+later works at once. Listing only the installed ones avoided unused files but
+could miss a harness installed only as a desktop app.
+
+*Where:* `docs/spec.md` (chantier.toml).
