@@ -11,6 +11,7 @@ import (
 
 	"github.com/chocs-cat/chantier/internal/harness"
 	"github.com/chocs-cat/chantier/internal/manifest"
+	"github.com/chocs-cat/chantier/internal/shell"
 )
 
 // File is a rendered file: its path in the chantier directory, with /
@@ -26,16 +27,25 @@ type Skipped struct {
 	Server, Harness string
 }
 
+// CheckDir says whether files that name the chantier directory dir, an absolute
+// path, can be rendered.
+func CheckDir(dir string) error {
+	if strings.Contains(dir, "${") {
+		return fmt.Errorf(`the chantier directory's path, %s, contains "${", which Claude Code would expand in the files it reads: move the directory`, dir)
+	}
+	if !utf8.ValidString(dir) {
+		return fmt.Errorf("the chantier directory's path, %q, isn't valid UTF-8, which the files naming it must be: move the directory", dir)
+	}
+	return nil
+}
+
 // Files returns the files the manifest calls for in the chantier directory
 // dir, an absolute path, and the servers skipped. It writes nothing, and gives
 // the same bytes for the same manifest. An error names the key at fault, and
 // never a value: the copied tables may hold anything.
 func Files(m *manifest.Manifest, dir string) ([]File, []Skipped, error) {
-	if strings.Contains(dir, "${") {
-		return nil, nil, fmt.Errorf(`the chantier directory's path, %s, contains "${", which Claude Code would expand in the files it reads: move the directory`, dir)
-	}
-	if !utf8.ValidString(dir) {
-		return nil, nil, fmt.Errorf("the chantier directory's path, %q, isn't valid UTF-8, which the files naming it must be: move the directory", dir)
+	if err := CheckDir(dir); err != nil {
+		return nil, nil, err
 	}
 
 	r := renderer{m: m, dir: dir}
@@ -272,7 +282,7 @@ func (r *renderer) addJSON(path string, value any, entries int) error {
 
 // hookTimeout is how long, in seconds, a harness lets the session hook run.
 // The hook gives up on a locked index well before. Changing it, or anything
-// else in the hook, makes Codex ask its user to review the hook again.
+// else in the hook, makes Codex ask its user to review the hook again (DEC-19).
 const hookTimeout = 10
 
 // hookName names chantier's hook in Antigravity's file.
@@ -299,7 +309,7 @@ func (r *renderer) withSessionHook(name string) (map[string]any, error) {
 
 	handler := map[string]any{
 		"type":    "command",
-		"command": fmt.Sprintf("chantier --dir %s sessions record %s", shellQuote(r.dir), name),
+		"command": fmt.Sprintf("chantier --dir %s sessions record %s", shell.Quote(r.dir), name),
 		"timeout": hookTimeout,
 	}
 	if name == harness.Antigravity {
@@ -339,9 +349,4 @@ func subtable(parent map[string]any, key fmt.Stringer, name string) (map[string]
 		return nil, fmt.Errorf("%s.%s must be a table, for chantier to add its own entries to it", key, name)
 	}
 	return copied, nil
-}
-
-// shellQuote quotes s as one word of a sh command.
-func shellQuote(s string) string {
-	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }

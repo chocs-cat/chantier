@@ -24,10 +24,12 @@ const lockWait = 30 * time.Second
 
 // Result says what a render did. Its paths are absolute.
 type Result struct {
-	Backups []Backup
-	Written []string
-	Removed []string
-	Skipped []Skipped
+	// Harnesses are the ones the manifest enables.
+	Harnesses []string
+	Backups   []Backup
+	Written   []string
+	Removed   []string
+	Skipped   []Skipped
 }
 
 // Conflict is a file in the way of a rendered one, and why it isn't
@@ -47,7 +49,7 @@ type ConflictError struct {
 
 func (e *ConflictError) Error() string {
 	var b strings.Builder
-	b.WriteString("nothing was changed, because of files in the way:")
+	b.WriteString("nothing was rendered, because of files in the way:")
 	for _, c := range e.Conflicts {
 		fmt.Fprintf(&b, "\n  %s: %s", c.Path, c.Reason)
 	}
@@ -59,6 +61,7 @@ func (e *ConflictError) Error() string {
 // to the state directory (DEC-12). When it fails after it started writing, the
 // result says what it did, and running it again finishes the work.
 func Run(dir, stateDir string, force bool) (result Result, err error) {
+	// Renders take turns, whichever directory each is for (DEC-18).
 	lock, err := os.OpenFile(filepath.Join(stateDir, lockName), os.O_RDWR|os.O_CREATE, state.FileMode)
 	if err != nil {
 		return Result{}, fmt.Errorf("open the render lock: %w", err)
@@ -92,7 +95,7 @@ func Run(dir, stateDir string, force bool) (result Result, err error) {
 		return Result{}, &ConflictError{Conflicts: p.conflicts}
 	}
 
-	result.Skipped = skipped
+	result.Harnesses, result.Skipped = m.Harnesses, skipped
 	// Every copy comes before the first change.
 	if result.Backups, err = backUp(dir, stateDir, p.backup); err != nil {
 		return result, err
@@ -217,7 +220,7 @@ func (p *plan) conflict(dir, name, reason string, fixed bool) {
 type found struct {
 	missing bool
 	// badFolder says why the file's folder isn't one to write in, when it
-	// isn't: writing there would change files somewhere else.
+	// isn't: writing there would change files somewhere else (DEC-17).
 	badFolder string
 	regular   bool
 	content   []byte // of a regular file
@@ -265,7 +268,7 @@ func inspect(dir, name string) (found, error) {
 		}
 	case info.Mode()&fs.ModeSymlink != 0:
 		f.other = "it is a symbolic link"
-		// Only a file can be copied before the link is replaced.
+		// Only a file can be copied before the link is replaced (DEC-17).
 		if to, err := os.Stat(target); err != nil {
 			f.other, f.fixed = "it is a symbolic link that leads nowhere", true
 		} else if !to.Mode().IsRegular() {

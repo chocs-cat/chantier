@@ -196,3 +196,86 @@ can't get the lock in time logs the problem and leaves the session out. In
 use since #15; added 2026-12-21 in #19.
 
 *Where:* `docs/spec.md` (Sessions), `internal/sessions`.
+
+## DEC-17: Not even `--force` goes through a linked folder, or replaces a link to no file (2026-12)
+
+When `.claude/`, `.codex/` or `.agents/` is a symbolic link or isn't a
+directory, rendering stops, `--force` included, and so does `chantier init`.
+Following the link could write into another configuration, such as
+`~/.codex`; replacing it with a folder would take every file behind it out of
+the chantier directory. A link in a rendered file's place that doesn't lead
+to a file stops `--force` too: removing it would leave nothing in `backups/`
+to go back to, against DEC-12. The cost is that the user moves these away by
+hand. In use since #21; confirmed 2026-12-21.
+
+*Where:* `docs/spec.md` (Rendering, Creating it), `internal/render`,
+`internal/scaffold`.
+
+## DEC-18: Renders take turns on a lock file of their own (2026-12)
+
+A render holds an exclusive `flock` on `render.lock` in the state directory
+from before it reads the manifest until it is done. Without a lock, two
+renders at once could lose each other's entries in the record, and chantier
+would then take its own files for the user's. Locking the record itself, as
+the session index is (DEC-16), doesn't work, because every render replaces it
+by a rename. One lock serves every chantier directory, since they share the
+record: a lock for each would let them overwrite each other's entries. In use
+since #21; confirmed 2026-12-21.
+
+*Where:* `docs/spec.md` (State), `internal/render`.
+
+## DEC-19: The session hook has a timeout of 10 seconds (2026-12)
+
+chantier sets the hook's timeout itself, to 10 seconds in every harness.
+Leaving it out would leave each harness's own default, which differ and can
+hold a session's start for much longer; a much shorter one could cut the hook
+off while it waits for the index's lock (DEC-16). Changing the number, like
+any change to the hook, makes Codex ask each user to review it again, so it
+stays as it is without a strong reason. In use since #21; confirmed
+2026-12-21.
+
+*Where:* `docs/spec.md` (Sessions), `internal/render`.
+
+## DEC-20: `chantier init` adds what is missing and never changes what is there (2026-12)
+
+Anything already in an entry's place stays, and when it keeps the directory
+from working, `init` says so and goes on. Repairing it (adding the import to
+a `CLAUDE.md`, lines to a `.gitignore`) would have meant editing the user's
+own files; failing would have kept a user from adopting a directory a piece
+at a time. For the same reason `init` never forces a render: files in the way
+make it fail and name `chantier render --force`, which the user runs knowing
+what it replaces.
+
+What `init` can't work without (`git` when there is no repository yet, real
+`.agents/` and `.claude/` folders) stops it before it creates anything, and a
+starter file appears whole or not at all, so a stopped or interrupted run
+never leaves a partial file in an entry's place and can be run again. Going on without `git` was
+the alternative, but gives a directory whose root harnesses can't find
+(DEC-9). Settled in #25; confirmed 2026-12-21.
+
+*Where:* `docs/spec.md` (Creating it), `internal/scaffold`.
+
+## DEC-21: The starter `.gitignore` is a fixed list (2026-12)
+
+It ignores the files chantier renders, whichever harnesses are enabled, those
+a harness writes for itself, and the temporary files of a render cut short,
+and nothing else. Ignoring whole folders (`.claude/`, `.codex/`) was shorter,
+and would cover files harnesses add later, but would hide the user's own
+subagents, commands and rules from git. Listing only the enabled harnesses'
+files would have made the list wrong after a change to `chantier.toml`, since
+`init` never edits the file again (DEC-20). Settled in #25; confirmed
+2026-12-21.
+
+*Where:* `docs/spec.md` (The directory), `internal/scaffold`.
+
+## DEC-22: `chantier init` says what to approve on every successful run (2026-12)
+
+For each enabled harness, `init` says how to trust the directory, how to have
+Codex run the session hook, and that Claude Code asks separately about the
+servers in `.mcp.json`. Printing only what isn't approved yet would be
+shorter, but not every harness records its approvals where chantier can read
+them, and staying silent by mistake leaves a hook or a server that never
+runs. chantier approves nothing on the user's behalf. Settled in #25;
+confirmed 2026-12-21.
+
+*Where:* `docs/spec.md` (Trust), `cmd/chantier`.

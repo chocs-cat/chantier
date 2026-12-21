@@ -47,7 +47,7 @@
   }
 }
 === .codex/config.toml
-# Written by chantier from chantier.toml: change that file, then run chantier render.
+# Written by chantier from chantier.toml: change that file, not this one.
 
 at = 2026-12-21T09:30:00.5
 daily = 09:30:00
