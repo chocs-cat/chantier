@@ -87,10 +87,7 @@ func Run(dir, stateDir string, force bool) (result Result, err error) {
 		return Result{}, err
 	}
 
-	p, err := newPlan(dir, files, rec[dir], force)
-	if err != nil {
-		return Result{}, err
-	}
+	p := newPlan(dir, files, rec[dir], force)
 	if len(p.conflicts) > 0 {
 		return Result{}, &ConflictError{Conflicts: p.conflicts}
 	}
@@ -148,6 +145,7 @@ type plan struct {
 	backup    []string // the files in the way that a forced render replaces
 	write     []File
 	remove    []string
+	missing   []string // those of write that aren't there now
 	// recorded holds the directory's entries in the record as they should be
 	// before the first change: with the files that already hold what they
 	// should, and without those that are gone.
@@ -156,23 +154,21 @@ type plan struct {
 
 // newPlan compares the files the manifest calls for, and those recorded
 // before, with what is in the directory.
-func newPlan(dir string, files []File, recorded map[string]string, force bool) (*plan, error) {
+func newPlan(dir string, files []File, recorded map[string]string, force bool) *plan {
 	p := &plan{recorded: map[string]string{}}
 	maps.Copy(p.recorded, recorded)
 
 	called := map[string]bool{}
 	for _, f := range files {
 		called[f.Path] = true
-		found, err := inspect(dir, f.Path)
-		if err != nil {
-			return nil, err
-		}
+		found := inspect(dir, f.Path)
 		sum, known := recorded[f.Path]
 		switch {
 		case found.badFolder != "":
 			p.conflict(dir, f.Path, found.badFolder, true)
 		case found.missing:
 			p.write = append(p.write, f)
+			p.missing = append(p.missing, f.Path)
 		case found.regular && bytes.Equal(found.content, f.Content):
 			p.recorded[f.Path] = hash(f.Content)
 		case found.regular && known && hash(found.content) == sum:
@@ -189,10 +185,7 @@ func newPlan(dir string, files []File, recorded map[string]string, force bool) (
 		if called[name] {
 			continue
 		}
-		found, err := inspect(dir, name)
-		if err != nil {
-			return nil, err
-		}
+		found := inspect(dir, name)
 		switch {
 		case found.missing:
 			delete(p.recorded, name)
@@ -207,7 +200,7 @@ func newPlan(dir string, files []File, recorded map[string]string, force bool) (
 			p.conflict(dir, name, found.reason(true), found.fixed)
 		}
 	}
-	return p, nil
+	return p
 }
 
 func (p *plan) conflict(dir, name, reason string, fixed bool) {
@@ -239,14 +232,24 @@ func (f found) reason(recorded bool) string {
 	}
 }
 
-func inspect(dir, name string) (found, error) {
+// unreadable is what is at a path that can't be looked at. No render replaces
+// it, since it can't be copied first.
+func unreadable(err error) found {
+	var pathErr *fs.PathError
+	if errors.As(err, &pathErr) {
+		err = pathErr.Err // the conflict names the path
+	}
+	return found{other: fmt.Sprintf("it can't be read (%v)", err), fixed: true}
+}
+
+func inspect(dir, name string) found {
 	var f found
 	for folder := path.Dir(name); folder != "."; folder = path.Dir(folder) {
 		info, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(folder)))
 		switch {
 		case isMissing(err):
 		case err != nil:
-			return found{}, err
+			return unreadable(err)
 		case info.Mode()&fs.ModeSymlink != 0:
 			f.badFolder = fmt.Sprintf("the folder it goes in, %s, is a symbolic link", folder)
 		case !info.IsDir():
@@ -260,11 +263,11 @@ func inspect(dir, name string) (found, error) {
 	case isMissing(err):
 		f.missing = true
 	case err != nil:
-		return found{}, err
+		return unreadable(err)
 	case info.Mode().IsRegular():
 		f.regular = true
 		if f.content, err = os.ReadFile(target); err != nil {
-			return found{}, err
+			return unreadable(err)
 		}
 	case info.Mode()&fs.ModeSymlink != 0:
 		f.other = "it is a symbolic link"
@@ -279,7 +282,7 @@ func inspect(dir, name string) (found, error) {
 	default:
 		f.other, f.fixed = "it isn't a regular file", true
 	}
-	return f, nil
+	return f
 }
 
 // isMissing reports whether nothing is at a path, be it for a file in the

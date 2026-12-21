@@ -45,6 +45,8 @@ func renderFiles(dirFlag string, args []string, stdout, stderr io.Writer) int {
 
 const nothingToChange = "nothing to change\n"
 
+const whySkipped = "which can't read a header or a bearer token from the environment"
+
 func printError(stderr io.Writer, err error) {
 	_, _ = fmt.Fprintln(stderr, "chantier:", err)
 }
@@ -85,7 +87,7 @@ func renderReport(result render.Result) string {
 		fmt.Fprintln(&b, "removed", path)
 	}
 	for _, s := range result.Skipped {
-		fmt.Fprintf(&b, "skipped the MCP server %s for %s, which can't read a header or a bearer token from the environment\n", s.Server, s.Harness)
+		fmt.Fprintf(&b, "skipped the MCP server %s for %s, %s\n", s.Server, s.Harness, whySkipped)
 	}
 	return b.String()
 }
@@ -98,8 +100,12 @@ func conflictAdvice(dir string, err error) string {
 	if !errors.As(err, &conflict) {
 		return ""
 	}
+	return wayPast(dir, conflict.Conflicts)
+}
+
+func wayPast(dir string, conflicts []render.Conflict) string {
 	var replaceable, fixed bool
-	for _, c := range conflict.Conflicts {
+	for _, c := range conflicts {
 		if c.Fixed {
 			fixed = true
 		} else {

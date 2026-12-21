@@ -10,7 +10,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"syscall"
 
+	"github.com/chocs-cat/chantier/internal/home"
 	"github.com/chocs-cat/chantier/internal/manifest"
 	"github.com/chocs-cat/chantier/internal/render"
 )
@@ -50,14 +52,35 @@ type Scaffold struct {
 	git string
 }
 
-// Check finds everything that would stop Create in dir, an absolute path. It
-// changes nothing.
+// Check returns the first thing that would stop Create in dir, an absolute
+// path. It changes nothing.
 func Check(dir string) (*Scaffold, error) {
+	s, stops := find(dir)
+	if len(stops) > 0 {
+		return nil, stops[0].err
+	}
+	return s, nil
+}
+
+// stop is something that stops Create before it creates anything.
+type stop struct {
+	err error
+	// fix says what to do about it, unless the error does.
+	fix string
+	// name is the entry of the layout it is about, or empty for the directory.
+	name string
+}
+
+// find returns the scaffold for dir with everything that would stop Create.
+func find(dir string) (*Scaffold, []stop) {
+	s := &Scaffold{dir: dir}
+	var stops []stop
+	again := "run `" + home.Command(dir, "init") + "`"
 	if err := render.CheckDir(dir); err != nil {
-		return nil, err
+		stops = append(stops, stop{err: err})
 	}
 	if err := checkPlace(dir); err != nil {
-		return nil, err
+		stops = append(stops, stop{err: err, fix: "move it away and " + again})
 	}
 
 	// Nothing is written through a linked folder (DEC-17).
@@ -66,21 +89,23 @@ func Check(dir string) (*Scaffold, error) {
 		info, err := os.Lstat(path)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
+		case errors.Is(err, syscall.ENOTDIR): // dir isn't a directory: said already
 		case err != nil:
-			return nil, err
+			stops = append(stops, stop{err: err, name: name})
 		case info.Mode()&fs.ModeSymlink != 0:
-			return nil, fmt.Errorf("%s is a symbolic link: chantier writes only in a real folder", path)
+			err := fmt.Errorf("%s is a symbolic link: chantier writes only in a real folder", path)
+			stops = append(stops, stop{err: err, fix: "replace it with a folder that holds what it leads to, then " + again, name: name})
 		case !info.IsDir():
-			return nil, fmt.Errorf("%s isn't a directory", path)
+			stops = append(stops, stop{err: fmt.Errorf("%s isn't a directory", path), fix: "move it away and " + again, name: name})
 		}
 	}
 
-	s := &Scaffold{dir: dir}
 	var err error
 	if s.git, err = findGit(); err != nil && !exists(s.path(repositoryName)) {
-		return nil, fmt.Errorf("the chantier directory is a git repository, and git is needed to create it: %w", err)
+		err = fmt.Errorf("the chantier directory is a git repository, and git is needed to create it: %w", err)
+		stops = append(stops, stop{err: err, fix: "install git, then " + again, name: repositoryName})
 	}
-	return s, nil
+	return s, stops
 }
 
 // checkPlace checks that dir is a directory, a link to one, or missing. It
@@ -123,9 +148,9 @@ func (s *Scaffold) Create() (Result, error) {
 		{"", func(path string) error { return os.MkdirAll(path, 0o755) }, nil},
 		{repositoryName, s.createRepository, s.repositoryProblem},
 		{gitignoreName, func(path string) error { return createFile(path, gitignore()) }, s.gitignoreProblem},
-		{instructionsName, createStarter, instructionsProblem},
+		{instructionsName, createStarter, s.instructionsProblem},
 		{claudeName, createStarter, s.claudeProblem},
-		{skillsName, createFolder, skillsProblem},
+		{skillsName, createFolder, s.skillsProblem},
 		{claudeSkillsName, createSkillsLink, s.claudeSkillsProblem},
 		{manifest.Name, createStarter, nil}, // the render reads it
 	}

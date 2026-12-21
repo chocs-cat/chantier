@@ -69,6 +69,75 @@ func Files(m *manifest.Manifest, dir string) ([]File, []Skipped, error) {
 	return r.files, r.skipped, nil
 }
 
+// skips reports whether a server is left out of the harness's file, because
+// the harness has no way to refer to the secret the server needs.
+func skips(harnessName string, server manifest.Server) bool {
+	if harnessName != harness.Antigravity || server.URL == "" {
+		return false
+	}
+	_, refs := split(server.Headers)
+	return len(refs) > 0 || server.Bearer != ""
+}
+
+// Reference is an environment variable a rendered server refers to.
+type Reference struct {
+	Variable, Server string
+}
+
+// Servers returns, by enabled harness, the sorted names of the servers the
+// harness gets, and the ones skipped.
+func Servers(m *manifest.Manifest) (map[string][]string, []Skipped) {
+	got := map[string][]string{}
+	var skipped []Skipped
+	for _, name := range harness.Names() {
+		if !slices.Contains(m.Harnesses, name) {
+			continue
+		}
+		for _, serverName := range slices.Sorted(maps.Keys(m.Servers)) {
+			server := m.Servers[serverName]
+			switch {
+			case !slices.Contains(server.Only, name):
+			case skips(name, server):
+				skipped = append(skipped, Skipped{Server: serverName, Harness: name})
+			default:
+				got[name] = append(got[name], serverName)
+			}
+		}
+	}
+	return got, skipped
+}
+
+// References returns the variables that the servers rendered for at least one
+// harness refer to, by server, each once.
+func References(m *manifest.Manifest) []Reference {
+	rendered := map[string]bool{}
+	got, _ := Servers(m)
+	for _, names := range got {
+		for _, name := range names {
+			rendered[name] = true
+		}
+	}
+	var all []Reference
+	for _, name := range slices.Sorted(maps.Keys(rendered)) {
+		server := m.Servers[name]
+		variables := map[string]bool{}
+		for _, values := range []map[string]manifest.Value{server.Env, server.Headers} {
+			for _, value := range values {
+				if value.Ref != "" {
+					variables[value.Ref] = true
+				}
+			}
+		}
+		if server.Bearer != "" {
+			variables[server.Bearer] = true
+		}
+		for _, variable := range slices.Sorted(maps.Keys(variables)) {
+			all = append(all, Reference{Variable: variable, Server: name})
+		}
+	}
+	return all
+}
+
 type renderer struct {
 	m       *manifest.Manifest
 	dir     string
@@ -248,13 +317,12 @@ func (r *renderer) antigravity() error {
 			values = server.Headers
 		}
 		plain, refs := split(values)
-		secret := len(refs) > 0 || server.Bearer != ""
 		switch {
-		case isURL && secret:
+		case skips(harness.Antigravity, server):
 			r.skipped = append(r.skipped, Skipped{Server: name, Harness: harness.Antigravity})
 		case isURL:
 			servers[name] = remote{URL: server.URL, Headers: plain}
-		case secret:
+		case len(refs) > 0:
 			servers[name] = r.launcher(name)
 		default:
 			servers[name] = command{Command: server.Command, Args: server.Args, Env: plain, Cwd: server.Cwd}
