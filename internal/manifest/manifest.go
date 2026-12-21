@@ -74,6 +74,12 @@ var settingsTable = map[string]string{
 	harness.Antigravity: "hooks",
 }
 
+// SettingsKey returns the full name of the table copied into the harness's
+// settings file, to name it in errors.
+func SettingsKey(name string) toml.Key {
+	return toml.Key{"harnesses", name, settingsTable[name]}
+}
+
 var (
 	serverName   = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 	variableName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)

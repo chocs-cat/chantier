@@ -1,0 +1,9 @@
+spec = 1
+sessions.record = false
+
+# Nothing for Codex, no server, and no hook of chantier's.
+[harnesses.claude-code.settings]
+hooks = "off"
+
+[harnesses.antigravity.hooks.mine]
+Stop = [{ command = "./mine.sh" }]

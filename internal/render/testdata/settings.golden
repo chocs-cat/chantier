@@ -1,0 +1,107 @@
+=== .claude/settings.json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "command": "echo 'mine' && date",
+            "type": "command"
+          }
+        ],
+        "matcher": "startup"
+      },
+      {
+        "hooks": [
+          {
+            "command": "chantier --dir '/home/someone/.chantier' sessions record claude-code",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "command": "say done",
+            "type": "command"
+          }
+        ]
+      }
+    ]
+  },
+  "limits": {
+    "count": 9007199254740993,
+    "ratio": 0.5
+  },
+  "model": "opus"
+}
+=== .mcp.json
+{
+  "mcpServers": {
+    "shared": {
+      "command": "shared-server"
+    }
+  }
+}
+=== .codex/config.toml
+# Written by chantier from chantier.toml: change that file, then run chantier render.
+
+at = 2026-12-21T09:30:00.5
+daily = 09:30:00
+limit = inf
+model_reasoning_effort = "high"
+offset = 2026-12-21T09:30:00+02:00
+since = 2026-12-21
+utc = 2026-12-21T09:30:00Z
+
+[hooks]
+
+[[hooks.SessionStart]]
+
+[[hooks.SessionStart.hooks]]
+command = "mine"
+type = "command"
+
+[[hooks.SessionStart]]
+
+[[hooks.SessionStart.hooks]]
+command = "chantier --dir '/home/someone/.chantier' sessions record codex"
+timeout = 10
+type = "command"
+
+[mcp_servers]
+[mcp_servers.own]
+command = "own-server"
+startup_timeout_sec = 20.0
+[mcp_servers.shared]
+command = "shared-server"
+=== .agents/hooks.json
+{
+  "chantier": {
+    "SessionStart": [
+      {
+        "command": "chantier --dir '/home/someone/.chantier' sessions record antigravity",
+        "timeout": 10,
+        "type": "command"
+      }
+    ]
+  },
+  "mine": {
+    "SessionStart": [
+      {
+        "command": "./mine.sh"
+      }
+    ]
+  }
+}
+=== .agents/mcp_config.json
+{
+  "mcpServers": {
+    "shared": {
+      "command": "shared-server"
+    }
+  }
+}

@@ -272,20 +272,23 @@ recorded or not: chantier records it as its own. So a render that was
 interrupted can be run again.
 
 A symbolic link in a rendered file's place is the user's, wherever it points
-and whatever it holds: chantier never writes through one.
+and whatever it holds: chantier never writes through one. When the folder
+a file is to be written to or removed from (`.claude/`, `.codex/` or
+`.agents/`) is itself a link, or isn't a directory, chantier stops too.
 
 chantier checks every file before it writes any: when one stops it, it names
 all that would, and changes nothing.
 
 `chantier render --force` goes ahead in the first two cases. It first copies
 each file in the way that it is about to overwrite or remove to `backups/` in
-the state directory, readable only by the user since the file may hold
-secrets, and says where the copy is (DEC-12). It makes every copy before it
-changes anything, and if it can't make one, it stops with every file as it
-was. For a symbolic link, it copies what the link points to, then replaces
-the link and leaves its target alone. A directory in a rendered file's place
-stops chantier even with `--force`. chantier never deletes or overwrites a
-backup.
+the state directory, readable only by the user since the file may hold secrets,
+and says where the copy is (DEC-12). It makes every copy before it changes
+anything, and if it can't make one, it stops with every file as it was. For a
+symbolic link, it copies the file the link points to, then replaces the link
+and leaves its target alone. A directory in a rendered file's place stops
+chantier even with `--force`, and so does a link that doesn't lead to a file,
+or a file whose folder is a link or isn't a directory. chantier never deletes
+or overwrites a backup.
 
 JSON has no comments, so the record, not a header in the file, is what marks
 a file as rendered. A rendered TOML file also starts with a comment naming
@@ -301,7 +304,8 @@ which Claude Code would expand, is an error, and nothing is rendered.
 chantier indexes the sessions started in the chantier directory (DEC-7).
 With `[sessions] record = true`, it adds a `SessionStart` hook to each
 harness's rendered settings that runs `chantier --dir <dir> sessions record
-<harness>`. The harness passes the hook a JSON description of the session on
+<harness>`, with `<dir>` quoted for the shell that runs it and a timeout of 10
+seconds. The harness passes the hook a JSON description of the session on
 standard input, and the command appends an entry to the index:
 
 | Harness | Hook in | Session id | Resumed with |
@@ -362,7 +366,10 @@ the user, since it says what they worked on.
   separators, and `sha256:` followed by the hash of its contents in lowercase
   hex. chantier stops rather than replace a record it can't read. Renders
   running at once, in the same directory or another, lose none of each
-  other's entries.
+  other's entries: each holds an exclusive `flock` on `render.lock` from
+  before it reads the manifest until it is done, and replaces the record in one
+  step.
+- `render.lock`: an empty file, there only to be locked.
 - `sessions.jsonl`: the session index.
 - `backups/`: copies of the files `chantier render --force` replaced.
 - `chantier.log`: problems from commands that must stay silent.

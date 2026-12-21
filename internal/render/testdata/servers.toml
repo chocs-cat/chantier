@@ -1,0 +1,51 @@
+spec = 1
+
+[sessions]
+record = false
+
+# A command server, by what its env holds.
+[mcp.servers.plain]
+command = "plain-server"
+args = ["--verbose", "a b", "<&>"]
+env = { B = "2", A = "x \"y\" $HOME" }
+
+[mcp.servers.same-name]
+command = "same-server"
+env = { TOKEN = { env = "TOKEN" }, OTHER = { env = "OTHER" }, PLAIN = "p" }
+
+[mcp.servers.renamed]
+command = "renamed-server"
+args = ["x"]
+env = { TOKEN = { env = "MY_TOKEN" }, ALSO = { env = "MY_TOKEN" }, KEEP = { env = "KEEP" }, PLAIN = "p" }
+
+# In a directory of its own, which Claude Code can't start it in.
+[mcp.servers.in-directory]
+command = "directory-server"
+cwd = "tools/server"
+
+[mcp.servers.in-directory-with-secret]
+command = "directory-server"
+cwd = "/srv/server"
+env = { TOKEN = { env = "TOKEN" } }
+
+# A URL server, by what its headers hold.
+[mcp.servers.open]
+url = "https://example.com/open?a=1&b=2"
+headers = { X-Plain = "plain" }
+
+[mcp.servers.bearer]
+url = "https://example.com/bearer"
+bearer = { env = "BEARER" }
+
+[mcp.servers.headers]
+url = "https://example.com/headers"
+headers = { X-Plain = "plain", X-Key = { env = "KEY" } }
+
+# For some harnesses only.
+[mcp.servers.codex-only]
+command = "codex-server"
+only = ["codex"]
+
+[mcp.servers.nobody]
+command = "nobody-server"
+only = []

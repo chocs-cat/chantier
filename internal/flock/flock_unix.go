@@ -1,6 +1,6 @@
 //go:build darwin || dragonfly || freebsd || linux || netbsd || openbsd
 
-package sessions
+package flock
 
 import (
 	"errors"
@@ -8,7 +8,7 @@ import (
 	"syscall"
 )
 
-// tryLock takes an exclusive flock on f, or returns errLocked at once when
+// tryLock takes an exclusive flock on f, or returns ErrLocked at once when
 // another process holds it. The lock lasts until f is closed.
 func tryLock(f *os.File) error {
 	for {
@@ -17,7 +17,7 @@ func tryLock(f *os.File) error {
 		case errors.Is(err, syscall.EINTR):
 			continue
 		case errors.Is(err, syscall.EWOULDBLOCK):
-			return errLocked
+			return ErrLocked
 		default:
 			return err
 		}
