@@ -8,16 +8,25 @@ belong to any one project. Agent harnesses such as Claude Code and Codex tie a
 session's instructions, tools and history to the directory it starts in;
 chantier gives the sessions with no obvious place to start a directory of
 their own, configured with the instructions, skills, plugins and MCP servers
-they should have. It is a short [spec](docs/spec.md), a TUI to configure the
-directory, and in time an agent plugin that follows the spec.
+they should have. It is a short [spec](docs/spec.md), a command that sets the
+directory up and checks it, and in time a TUI to configure it and an agent
+plugin that follows the spec.
 
 ## Install
 
 Needs Go 1.26 or later:
 
 ```bash
-go install github.com/chocs-cat/chantier/cmd/chantier@latest
+GOPRIVATE=github.com/chocs-cat go install github.com/chocs-cat/chantier/cmd/chantier@latest
 ```
+
+`GOPRIVATE` is there because the repository is private for now: it has Go fetch
+the code with your own `git`, which needs access to the repository on GitHub
+(`gh auth setup-git` gives it the GitHub CLI's).
+
+That puts `chantier` in `~/go/bin`, unless `GOBIN` or `GOPATH` says otherwise.
+The folder must be on the `PATH` your harnesses start with, since the files
+chantier writes for them call it by name.
 
 ## Usage
 
@@ -40,11 +49,17 @@ wrote /Users/you/.chantier/.agents/hooks.json
 ```
 
 It then says what to approve in each harness: trusting the directory and, for
-Codex, chantier's session hook. After that, start a session there:
+Codex, chantier's session hook. Turn off the harnesses you don't use in
+`chantier.toml` (see [Configure it](#configure-it)) and run `chantier render`,
+then start your first session there and accept the question about trusting the
+folder:
 
 ```bash
 cd ~/.chantier && claude
 ```
+
+If something doesn't work, `chantier doctor` says what and how to fix it (see
+[Check it](#check-it)).
 
 `chantier init` only adds what is missing and never changes a file of yours, so
 you can run it again, or in a directory you started by hand. It never commits:
@@ -114,6 +129,24 @@ The rendered files also add a hook that records the sessions you start in the
 directory. Set `record = false` in a `[sessions]` table to leave it out. The
 hook, and some servers that need a secret, run `chantier`, so it must be on the
 `PATH` your harness starts with.
+
+### Check it
+
+`chantier doctor` checks the directory, the rendered files, that `chantier` is
+on the `PATH`, that the variables your servers need are set, and that each
+harness trusts the directory:
+
+```console
+$ chantier doctor
+problem: GITHUB_TOKEN isn't set in the environment of this shell, and the MCP server github needs it: set it in the environment that your harnesses start with
+problem: Claude Code doesn't trust the directory yet: run `cd '/Users/you/.chantier' && claude` and accept the question about trusting the folder
+note: chantier can't tell whether you approved the servers in .mcp.json in Claude Code, which asks before it first uses them: type /mcp there
+2 problems to fix in /Users/you/.chantier
+```
+
+A problem needs fixing, and makes the command exit with status 1. A note is
+something chantier can't tell, or that needs no fixing. `chantier doctor`
+changes nothing itself, and never prints a variable's value.
 
 `chantier --version` prints the version, such as `chantier 0.2.0`.
 

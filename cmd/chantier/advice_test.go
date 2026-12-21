@@ -71,6 +71,10 @@ func TestPrintedCommandsNameTheDirectory(t *testing.T) {
 		{"init", "init", 1, func(t *testing.T, dir string) {
 			put(t, filepath.Join(dir, settings), "{}")
 		}, []string{"render --force", "init"}},
+		{"doctor, with files in the way", "doctor", 1, func(t *testing.T, dir string) {
+			initIn(t, 0, "--dir", dir, "init")
+			put(t, filepath.Join(dir, settings), "{}")
+		}, []string{"render --force"}},
 		{"init, with entries that don't work", "init", 0, func(t *testing.T, dir string) {
 			put(t, filepath.Join(dir, ".git/x"), "")
 			put(t, filepath.Join(dir, ".claude/skills/x"), "")
@@ -104,7 +108,10 @@ func TestPrintedCommandsNameTheDirectory(t *testing.T) {
 				other := filepath.Join(t.TempDir(), "it's a $HOME; dir")
 				dir, args := place.set(t, standard, other)
 				test.prepare(t, dir)
-				_, stderr := initIn(t, test.status, append(args, test.command)...)
+				stdout, stderr := initIn(t, test.status, append(args, test.command)...)
+				if test.command == "doctor" {
+					stderr = stdout // where it prints what it finds
+				}
 
 				var want []string
 				for _, command := range test.want {

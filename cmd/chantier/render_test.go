@@ -279,6 +279,22 @@ func TestRenderOwnership(t *testing.T) {
 				tt.change(t, dir)
 			}
 			before := tree(t, dir, stateDir)
+			// Whatever the render is about to do, doctor says.
+			named := doctorNames(t, dir)
+			if len(tt.conflicts) == 0 {
+				slices.Sort(named)
+				if want := slices.Sorted(slices.Values(slices.Concat(tt.written, tt.removed))); !slices.Equal(named, want) {
+					t.Errorf("doctor names the rendered files %q, want %q", named, want)
+				}
+			}
+			// With files in the way, it also names those the render would get to
+			// after them.
+			for _, name := range tt.conflicts {
+				if !slices.Contains(named, name) {
+					t.Errorf("doctor names the rendered files %q, want %s too", named, name)
+				}
+			}
+			checkUnchanged(t, before, tree(t, dir, stateDir))
 
 			if len(tt.conflicts) > 0 {
 				stdout, stderr := renderIn(t, 1, dir)
@@ -323,6 +339,9 @@ func TestRenderOwnership(t *testing.T) {
 				if strings.HasPrefix(value, "-") && after[path] != value {
 					t.Errorf("%s was changed", name)
 				}
+			}
+			if named := doctorNames(t, dir); len(named) > 0 {
+				t.Errorf("after the render, doctor still names %q", named)
 			}
 			// The record is right too: nothing is left to do.
 			if stdout, _ := renderIn(t, 0, dir); stdout != "nothing to change\n" {
@@ -634,16 +653,35 @@ func TestForceStops(t *testing.T) {
 			}
 			symlink(t, "elsewhere", filepath.Join(dir, ".claude"))
 		}, ".claude, is a symbolic link"},
+		{"unreadable file", func(t *testing.T, dir, _ string) {
+			path := filepath.Join(dir, ".mcp.json")
+			put(t, path, "mine")
+			if err := os.Chmod(path, 0); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.ReadFile(path); err == nil {
+				t.Skip("root can read anything")
+			}
+			t.Cleanup(func() { _ = os.Chmod(path, 0o600) })
+		}, ".mcp.json: it can't be read"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dir, stateDir := renderDir(t, oneServer)
 			put(t, filepath.Join(dir, ".claude/settings.json"), "mine")
 			tt.change(t, dir, stateDir)
-			before := tree(t, dir, stateDir)
+			unreadable := tt.name == "unreadable file" // by the test too
+			var before map[string]string
+			if !unreadable {
+				before = tree(t, dir, stateDir)
+			}
 			_, stderr := renderIn(t, 1, dir, "--force")
 			contains(t, "stderr", stderr, tt.want)
-			checkUnchanged(t, before, tree(t, dir, stateDir))
+			if !unreadable {
+				checkUnchanged(t, before, tree(t, dir, stateDir))
+			} else if got := read(t, filepath.Join(dir, ".claude/settings.json")); got != "mine" {
+				t.Errorf("the other file in the way holds %q, want it untouched", got)
+			}
 		})
 	}
 

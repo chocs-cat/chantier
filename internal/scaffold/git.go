@@ -122,27 +122,50 @@ func (s *Scaffold) repositoryProblem(path string) string {
 	return ""
 }
 
-func (s *Scaffold) gitignoreProblem(path string) string {
-	if s.git == "" {
-		return path + " wasn't checked, because git doesn't run: it should ignore the files chantier renders"
-	}
+// ignoredAmong returns which of the paths in the chantier directory git
+// ignores, leaving out the user's settings for every repository.
+func (s *Scaffold) ignoredAmong(paths []string) ([]string, error) {
 	args := []string{"-C", s.dir, "-c", "core.excludesFile=", "check-ignore", "--no-index", "--"}
-	for _, line := range ignored {
-		args = append(args, line.samples...)
-	}
-	out, err := s.inRepository(args...)
+	out, err := s.inRepository(append(args, paths...)...)
 	// Status 1 means that nothing is ignored.
 	var exit *exec.ExitError
 	if err != nil && (!errors.As(err, &exit) || exit.ExitCode() != 1) {
+		return nil, err
+	}
+	return strings.Split(out, "\n"), nil
+}
+
+// notBehindLink returns the paths that aren't in a linked folder: git fails on
+// those, and the folder is a problem of its own.
+func (s *Scaffold) notBehindLink(paths []string) []string {
+	return slices.DeleteFunc(slices.Clone(paths), func(name string) bool {
+		folder, _, nested := strings.Cut(name, "/")
+		if !nested {
+			return false
+		}
+		_, err := os.Readlink(s.path(folder))
+		return err == nil
+	})
+}
+
+func (s *Scaffold) gitignoreProblem(path string) string {
+	if s.git == "" {
+		return path + " wasn't checked, because git doesn't run: install git, or check that it ignores the files chantier renders"
+	}
+	var samples []string
+	for _, line := range ignored {
+		samples = append(samples, s.notBehindLink(line.samples)...)
+	}
+	covered, err := s.ignoredAmong(samples)
+	if err != nil {
 		if s.repositoryProblem(s.path(repositoryName)) != "" {
 			return "" // said already
 		}
 		return fmt.Sprintf("%s couldn't be checked: %v", path, err)
 	}
-	covered := strings.Split(out, "\n")
 	var missing []string
 	for _, line := range ignored {
-		for _, sample := range line.samples {
+		for _, sample := range s.notBehindLink(line.samples) {
 			if !slices.Contains(covered, sample) {
 				missing = append(missing, line.pattern)
 				break

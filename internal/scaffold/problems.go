@@ -9,9 +9,9 @@ import (
 	"github.com/chocs-cat/chantier/internal/home"
 )
 
-func instructionsProblem(path string) string {
+func (s *Scaffold) instructionsProblem(path string) string {
 	if _, err := os.ReadFile(path); err != nil {
-		return path + " isn't a file that can be read, so sessions get no instructions"
+		return path + " isn't a file that can be read, so sessions get no instructions: move it away and run `" + home.Command(s.dir, "init") + "` again"
 	}
 	return ""
 }
@@ -57,9 +57,9 @@ func (s *Scaffold) imports(content, target string) bool {
 	return false
 }
 
-func skillsProblem(path string) string {
+func (s *Scaffold) skillsProblem(path string) string {
 	if info, err := os.Stat(path); err != nil || !info.IsDir() {
-		return path + " isn't a folder, so no harness finds skills there"
+		return path + " isn't a folder, so no harness finds skills there: move it away and run `" + home.Command(s.dir, "init") + "` again"
 	}
 	return ""
 }

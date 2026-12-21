@@ -23,10 +23,10 @@ const FileMode = 0o600
 
 const dirMode = 0o700
 
-// Dir returns the state directory and creates it when it is missing. It is
+// Path returns the state directory, which may not exist yet. It is
 // $XDG_STATE_HOME/chantier, or ~/.local/state/chantier when XDG_STATE_HOME is
 // unset, empty or not an absolute path.
-func Dir() (string, error) {
+func Path() (string, error) {
 	base := os.Getenv(EnvVar)
 	if !filepath.IsAbs(base) {
 		userHome, err := os.UserHomeDir()
@@ -35,7 +35,15 @@ func Dir() (string, error) {
 		}
 		base = filepath.Join(userHome, ".local", "state")
 	}
-	dir := filepath.Join(base, "chantier")
+	return filepath.Join(base, "chantier"), nil
+}
+
+// Dir returns the state directory and creates it when it is missing.
+func Dir() (string, error) {
+	dir, err := Path()
+	if err != nil {
+		return "", err
+	}
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return "", fmt.Errorf("create the state directory: %w", err)
 	}
