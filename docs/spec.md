@@ -331,8 +331,7 @@ symbolic link, it copies the file the link points to, then replaces the link
 and leaves its target alone. A directory in a rendered file's place stops
 chantier even with `--force`, and so does a link that doesn't lead to a file,
 a file that chantier can't read, or one whose folder is a link or isn't a
-directory (DEC-17). chantier never
-deletes or overwrites a backup.
+directory (DEC-17). chantier never deletes or overwrites a backup.
 
 JSON has no comments, so the record, not a header in the file, is what marks
 a file as rendered. A rendered TOML file also starts with a comment naming

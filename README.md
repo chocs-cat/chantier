@@ -8,16 +8,21 @@ belong to any one project. Agent harnesses such as Claude Code and Codex tie a
 session's instructions, tools and history to the directory it starts in;
 chantier gives the sessions with no obvious place to start a directory of
 their own, configured with the instructions, skills, plugins and MCP servers
-they should have. It is a short [spec](docs/spec.md), a TUI to configure the
-directory, and in time an agent plugin that follows the spec.
+they should have. It is a short [spec](docs/spec.md), a command that sets the
+directory up and checks it, and in time a TUI to configure it and an agent
+plugin that follows the spec.
 
 ## Install
 
 Needs Go 1.26 or later:
 
 ```bash
-go install github.com/chocs-cat/chantier/cmd/chantier@latest
+GOPRIVATE=github.com/chocs-cat go install github.com/chocs-cat/chantier/cmd/chantier@latest
 ```
+
+`GOPRIVATE` is there because the repository is private for now: it has Go fetch
+the code with your own `git`, which needs access to the repository on GitHub
+(`gh auth setup-git` gives it the GitHub CLI's).
 
 That puts `chantier` in `~/go/bin`, unless `GOBIN` or `GOPATH` says otherwise.
 The folder must be on the `PATH` your harnesses start with, since the files
@@ -46,7 +51,8 @@ wrote /Users/you/.chantier/.agents/hooks.json
 It then says what to approve in each harness: trusting the directory and, for
 Codex, chantier's session hook. Turn off the harnesses you don't use in
 `chantier.toml` (see [Configure it](#configure-it)) and run `chantier render`,
-then start your first session there and accept the question about trusting the folder:
+then start your first session there and accept the question about trusting the
+folder:
 
 ```bash
 cd ~/.chantier && claude
