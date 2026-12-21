@@ -26,16 +26,25 @@ type Skipped struct {
 	Server, Harness string
 }
 
+// CheckDir says whether files that name the chantier directory dir, an absolute
+// path, can be rendered.
+func CheckDir(dir string) error {
+	if strings.Contains(dir, "${") {
+		return fmt.Errorf(`the chantier directory's path, %s, contains "${", which Claude Code would expand in the files it reads: move the directory`, dir)
+	}
+	if !utf8.ValidString(dir) {
+		return fmt.Errorf("the chantier directory's path, %q, isn't valid UTF-8, which the files naming it must be: move the directory", dir)
+	}
+	return nil
+}
+
 // Files returns the files the manifest calls for in the chantier directory
 // dir, an absolute path, and the servers skipped. It writes nothing, and gives
 // the same bytes for the same manifest. An error names the key at fault, and
 // never a value: the copied tables may hold anything.
 func Files(m *manifest.Manifest, dir string) ([]File, []Skipped, error) {
-	if strings.Contains(dir, "${") {
-		return nil, nil, fmt.Errorf(`the chantier directory's path, %s, contains "${", which Claude Code would expand in the files it reads: move the directory`, dir)
-	}
-	if !utf8.ValidString(dir) {
-		return nil, nil, fmt.Errorf("the chantier directory's path, %q, isn't valid UTF-8, which the files naming it must be: move the directory", dir)
+	if err := CheckDir(dir); err != nil {
+		return nil, nil, err
 	}
 
 	r := renderer{m: m, dir: dir}

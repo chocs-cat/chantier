@@ -1,0 +1,36 @@
+# What this chantier directory gives each agent harness. Run `chantier render`
+# after changing it. Every setting is described in
+# https://github.com/chocs-cat/chantier/blob/master/docs/spec.md#chantiertoml
+
+# The spec version this directory follows.
+spec = 1
+
+[harnesses]
+# The harnesses chantier renders files for. Remove the ones you don't use.
+enabled = ["claude-code", "codex", "antigravity"]
+
+[sessions]
+# Index the sessions started here.
+record = true
+
+# MCP servers, declared once for every harness. A server runs a command or is
+# reached at a URL. Never write a secret here: refer to an environment variable
+# with { env = "NAME" }. For example:
+#
+# [mcp.servers.github]
+# command = "github-mcp-server"
+# args = ["stdio"]
+# env = { GITHUB_PERSONAL_ACCESS_TOKEN = { env = "GITHUB_TOKEN" } }
+#
+# [mcp.servers.figma]
+# url = "https://mcp.figma.com/mcp"
+# bearer = { env = "FIGMA_TOKEN" }
+# only = ["claude-code", "codex"]
+
+# Your own settings for a harness, copied into its settings file. For example:
+#
+# [harnesses.claude-code.settings]
+# permissions = { allow = ["Bash(git status:*)"] }
+#
+# [harnesses.codex.config]
+# model_reasoning_effort = "high"
