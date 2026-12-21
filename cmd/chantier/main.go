@@ -1,5 +1,5 @@
 // Command chantier manages the chantier directory. For now it prints where
-// that directory is.
+// that directory is, and records sessions for the harnesses' session hooks.
 package main
 
 import (
@@ -34,11 +34,11 @@ func versionString() string {
 }
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
 // run is the command's body, returning its exit status.
-func run(args []string, stdout, stderr io.Writer) int {
+func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("chantier", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	dir := flags.String("dir", "", "use this chantier directory instead of $"+home.EnvVar+" or ~/"+home.DirName)
@@ -56,6 +56,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return 1
 		}
 		return 0
+	}
+
+	if command := flags.Args(); len(command) >= 2 && command[0] == "sessions" && command[1] == "record" {
+		recordSession(*dir, command[2:], stdin)
+		return 0
+	} else if len(command) > 0 {
+		_, _ = fmt.Fprintf(stderr, "chantier: unknown command %q\n", strings.Join(command, " "))
+		return 2
 	}
 
 	path, err := home.Dir(*dir)

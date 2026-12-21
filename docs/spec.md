@@ -265,11 +265,22 @@ standard input, and the command appends an entry to the index:
   line: `harness` (its name in `chantier.toml`), `id`, `dir` (the chantier
   directory), `started` (RFC 3339), and `transcript` (an absolute path) and
   `title` when the harness gives them.
-- A session is indexed once, under the time it first started; a resumed or
+- A session is indexed once, under the time it first started. A resumed or
   compacted session doesn't add an entry, even when its start wasn't
-  recorded. A session forked from another is a new one. Subagent sessions
-  aren't indexed (Antigravity: a `conversationId` other than its
-  `rootConversationId`).
+  recorded. Antigravity doesn't say how a session started: if it runs the
+  hook for a resumed session whose start wasn't recorded, that session is
+  indexed then, under the time it was resumed. A session forked from another
+  is a new one.
+- Subagent sessions aren't indexed (Antigravity: a `conversationId` other
+  than its `rootConversationId`; versions that don't send the latter don't
+  mark subagents, so theirs are indexed).
+- Whatever adds an entry holds an exclusive `flock` on the index while it
+  checks for the session and appends, so sessions starting at once are each
+  indexed once. The lock is on the index file itself, so nothing may replace
+  that file, by renaming another over it for example: a writer waiting for
+  the lock would add its entry to the old one. An entry starts on a line of
+  its own, even after a line that was cut short. A line that isn't a complete
+  JSON object is skipped, and left as it is.
 - `sessions record` prints nothing (Claude Code adds a `SessionStart`
   hook's output to the session's context), never fails the session, and
   returns quickly. A problem goes to chantier's log in the state directory.
