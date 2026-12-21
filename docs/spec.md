@@ -293,7 +293,8 @@ a file as rendered. A rendered TOML file also starts with a comment naming
 
 Rendered commands (the session hook, the launcher) call `chantier` with
 `--dir` and the chantier directory's absolute path, so they work whatever
-the harness's environment says about `CHANTIER_HOME`.
+the harness's environment says about `CHANTIER_HOME`. A path containing `${`,
+which Claude Code would expand, is an error, and nothing is rendered.
 
 ## Sessions
 
