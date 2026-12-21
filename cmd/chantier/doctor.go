@@ -17,7 +17,9 @@ import (
 	"github.com/chocs-cat/chantier/internal/manifest"
 	"github.com/chocs-cat/chantier/internal/render"
 	"github.com/chocs-cat/chantier/internal/scaffold"
+	"github.com/chocs-cat/chantier/internal/shell"
 	"github.com/chocs-cat/chantier/internal/state"
+	"github.com/chocs-cat/chantier/internal/trust"
 )
 
 // diagnose is `chantier doctor`, returning its exit status.
@@ -99,6 +101,7 @@ func examine(dir, stateDir string) *findings {
 		return &f
 	}
 	f.checkServers(m)
+	f.checkTrust(dir, m)
 	return &f
 }
 
@@ -175,5 +178,40 @@ func (f *findings) checkServers(m *manifest.Manifest) {
 	_, skipped := render.Servers(m)
 	for _, s := range skipped {
 		f.note("the MCP server %s is left out for %s, %s", s.Server, s.Harness, whySkipped)
+	}
+}
+
+// harnessTexts are what doctor says about a harness: its name, the command
+// that starts it, how to trust the directory once it is started, and what its
+// record leaves out.
+var harnessTexts = map[string]struct{ title, command, accept, besides string }{
+	harness.ClaudeCode: {"Claude Code", "claude", "accept the question about trusting the folder", ""},
+	harness.Codex:      {"Codex", "codex", "trust the directory when it asks", ""},
+	harness.Antigravity: {
+		"Antigravity", "agy", "trust the directory when it asks",
+		". That is the command line's record: the app keeps its own, which chantier doesn't read",
+	},
+}
+
+func (f *findings) checkTrust(dir string, m *manifest.Manifest) {
+	servers, _ := render.Servers(m)
+	for _, name := range harness.Names() {
+		if !slices.Contains(m.Harnesses, name) {
+			continue
+		}
+		text := harnessTexts[name]
+		trusted, err := trust.Trusted(name, dir)
+		switch {
+		case err != nil:
+			f.note("chantier can't tell whether %s trusts the directory: %v%s", text.title, err, text.besides)
+		case !trusted:
+			f.problem("%s doesn't trust the directory yet: run `cd %s && %s` and %s%s", text.title, shell.Quote(dir), text.command, text.accept, text.besides)
+		}
+		switch {
+		case name == harness.Codex && m.RecordSessions:
+			f.note("chantier can't tell whether you reviewed its session hook in Codex, which doesn't run it until you do: type /hooks there")
+		case name == harness.ClaudeCode && len(servers[name]) > 0:
+			f.note("chantier can't tell whether you approved the servers in .mcp.json in Claude Code, which asks before it first uses them: type /mcp there")
+		}
 	}
 }

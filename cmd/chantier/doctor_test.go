@@ -343,6 +343,163 @@ only = ["codex"]
 	}
 }
 
+// trustRecords are the files harnesses record trust in, by the harness's title,
+// each with the content that trusts PATH, and one that says something else of
+// it. OTHER stands for what no output may quote.
+var trustRecords = []struct {
+	title, harness, file      string
+	variable, inVariable      string
+	trusts, doesNot, noRecord string
+	malformed                 []string
+}{
+	{
+		"Claude Code", "claude-code", ".claude.json", "CLAUDE_CONFIG_DIR", ".claude.json",
+		`{"token": "OTHER", "projects": {"PATH": {"hasTrustDialogAccepted": true}}}`,
+		`{"token": "OTHER", "projects": {"PATH": {"hasTrustDialogAccepted": false}}}`,
+		`{"token": "OTHER"}`,
+		[]string{
+			``, `null`, `[]`, `{"token": "OTHER`, `{"projects": "OTHER"}`, `{"projects": {"PATH": "OTHER"}}`,
+			`{"projects": {"PATH": {"hasTrustDialogAccepted": "OTHER"}}}`,
+		},
+	},
+	{
+		"Codex", "codex", ".codex/config.toml", "CODEX_HOME", "config.toml",
+		"token = 'OTHER'\n[projects.\"PATH\"]\ntrust_level = 'trusted'\n",
+		"token = 'OTHER'\n[projects.\"PATH\"]\ntrust_level = 'untrusted'\n",
+		"token = 'OTHER'\n",
+		[]string{"token = OTHER", "projects = 'OTHER'", "projects.\"PATH\" = 'OTHER'", "projects.\"PATH\".trust_level = ['OTHER']"},
+	},
+	{
+		"Antigravity", "antigravity", ".gemini/antigravity-cli/settings.json", "", "",
+		`{"token": "OTHER", "trustedWorkspaces": ["/OTHER", "PATH"]}`,
+		`{"token": "OTHER", "trustedWorkspaces": ["/OTHER"]}`,
+		`{"token": "OTHER"}`,
+		[]string{``, `{"token": OTHER}`, `{"trustedWorkspaces": "OTHER"}`, `{"trustedWorkspaces": {"PATH": "OTHER"}}`},
+	},
+}
+
+func TestDoctorReadsTrust(t *testing.T) {
+	const (
+		fine = iota
+		problem
+		note
+	)
+	for _, r := range trustRecords {
+		// check writes the record, with path for PATH, and checks what doctor
+		// says of trust in the harness.
+		check := func(t *testing.T, dir, file, content, path string, want int) {
+			t.Helper()
+			put(t, file, strings.ReplaceAll(content, "PATH", path))
+			before := tree(t, filepath.Dir(file))
+			status := 0
+			if want == problem {
+				status = 1
+			}
+			stdout, _ := initIn(t, status, "doctor")
+			checkUnchanged(t, before, tree(t, filepath.Dir(file)))
+			if strings.Contains(stdout, "OTHER") {
+				t.Errorf("the output quotes the file: %q", stdout)
+			}
+			problems, notes := split(stdout)
+			about := func(list []string) (found []string) {
+				for _, text := range list {
+					if strings.Contains(text, "trust") && strings.Contains(text, r.title) {
+						found = append(found, text)
+					}
+				}
+				return found
+			}
+			if got := about(problems); len(got) != len(problems) || (len(got) == 1) != (want == problem) {
+				t.Errorf("with %q, the problems are %q", content, problems)
+			} else if want == problem {
+				contains(t, "the problem", got[0], "`cd "+shell.Quote(dir)+" && ")
+			}
+			if got := about(notes); (len(got) == 1) != (want == note) {
+				t.Errorf("with %q, the notes about trust are %q", content, got)
+			} else if want == note {
+				contains(t, "the note", got[0], file)
+			}
+		}
+		// start returns a chantier directory for the harness alone, and the
+		// file it records trust in.
+		start := func(t *testing.T) (dir, file string) {
+			dir, _ = doctorHome(t)
+			put(t, filepath.Join(dir, manifest.Name), "spec = 1\nharnesses.enabled = ['"+r.harness+"']\n")
+			initIn(t, 0, "init")
+			return dir, filepath.Join(filepath.Dir(dir), r.file)
+		}
+		t.Run(r.title, func(t *testing.T) {
+			dir, file := start(t)
+			check(t, dir, file, r.trusts, dir, fine)
+			check(t, dir, file, r.doesNot, dir, problem)
+			check(t, dir, file, r.noRecord, dir, problem)
+			check(t, dir, file, r.trusts, filepath.Dir(dir), problem) // a parent
+			for _, content := range r.malformed {
+				check(t, dir, file, content, dir, note)
+			}
+			remove(t, file)
+			_, notes := doctorIn(t, 0)
+			contains(t, "the notes", strings.Join(notes, ""), "whether "+r.title+" trusts", file)
+			for _, other := range trustRecords {
+				if other.title != r.title && strings.Contains(strings.Join(notes, ""), other.title) {
+					t.Errorf("the notes %q mention %s, which isn't enabled", notes, other.title)
+				}
+			}
+		})
+		t.Run(r.title+", through a link", func(t *testing.T) {
+			link, _ := doctorHome(t)
+			target, err := filepath.EvalSymlinks(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			symlink(t, target, link)
+			put(t, filepath.Join(target, manifest.Name), "spec = 1\nharnesses.enabled = ['"+r.harness+"']\n")
+			initIn(t, 0, "init")
+			file := filepath.Join(filepath.Dir(link), r.file)
+			check(t, link, file, r.trusts, target, fine)
+			check(t, link, file, r.trusts, link, fine)
+		})
+		if r.variable != "" {
+			t.Run(r.title+", elsewhere", func(t *testing.T) {
+				dir, file := start(t)
+				put(t, file, strings.ReplaceAll(r.trusts, "PATH", dir))
+				elsewhere := t.TempDir()
+				t.Setenv(r.variable, elsewhere)
+				check(t, dir, filepath.Join(elsewhere, r.inVariable), r.doesNot, dir, problem)
+				check(t, dir, filepath.Join(elsewhere, r.inVariable), r.trusts, dir, fine)
+			})
+		}
+	}
+}
+
+// Two approvals are always notes, where they apply.
+func TestDoctorNotesApprovals(t *testing.T) {
+	const review, approve = "reviewed its session hook in Codex", "approved the servers in .mcp.json"
+	tests := []struct {
+		manifest        string
+		review, approve bool
+	}{
+		{"spec = 1\n", true, false},
+		{"spec = 1\nsessions.record = false\n", false, false},
+		{"spec = 1\nmcp.servers.x.command = 'x'\n", true, true},
+		{"spec = 1\nmcp.servers.x = { command = 'x', only = ['codex'] }\n", true, false},
+		{"spec = 1\nharnesses.enabled = ['antigravity']\nmcp.servers.x.command = 'x'\n", false, false},
+	}
+	for _, tt := range tests {
+		dir, _ := doctorHome(t)
+		put(t, filepath.Join(dir, manifest.Name), tt.manifest)
+		initIn(t, 0, "init")
+		_, notes := doctorIn(t, 0)
+		all := strings.Join(notes, "")
+		if got := strings.Contains(all, review); got != tt.review {
+			t.Errorf("with %q, the note about Codex's hook is there: %v, want %v", tt.manifest, got, tt.review)
+		}
+		if got := strings.Contains(all, approve); got != tt.approve {
+			t.Errorf("with %q, the note about Claude Code's servers is there: %v, want %v", tt.manifest, got, tt.approve)
+		}
+	}
+}
+
 func TestDoctorWithoutAStateDirectory(t *testing.T) {
 	dir, stateDir := doctorHome(t)
 	initIn(t, 0, "init")
