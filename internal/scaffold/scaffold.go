@@ -1,5 +1,6 @@
 // Package scaffold creates what is missing of a chantier directory, as the
-// spec's "Creating it" section defines it. It never changes what is there.
+// spec's "Creating it" section defines it. It never changes what is there
+// (DEC-20).
 package scaffold
 
 import (
@@ -59,6 +60,7 @@ func Check(dir string) (*Scaffold, error) {
 		return nil, err
 	}
 
+	// Nothing is written through a linked folder (DEC-17).
 	for _, name := range []string{".agents", ".claude"} {
 		path := filepath.Join(dir, name)
 		info, err := os.Lstat(path)

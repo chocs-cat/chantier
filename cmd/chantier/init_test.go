@@ -94,7 +94,7 @@ func TestInitWithFilesInTheWay(t *testing.T) {
 	settings := filepath.Join(dir, ".claude/settings.json")
 	put(t, settings, "{}")
 	stdout, stderr := initIn(t, 1, "init")
-	contains(t, "stderr", stderr, settings, "chantier render --force")
+	contains(t, "stderr", stderr, settings)
 	contains(t, "stdout", stdout, "created "+filepath.Join(dir, manifest.Name))
 	if strings.Contains(stdout, harnessNames[0]) {
 		t.Errorf("printed the instructions %q after a failure", stdout)
@@ -106,9 +106,14 @@ func TestInitWithFilesInTheWay(t *testing.T) {
 		t.Errorf("another file was rendered: %q", got)
 	}
 
-	// The way out it named works.
-	renderIn(t, 0, dir, "--force")
-	initIn(t, 0, "init")
+	// The way out it named works, in the order it is printed, and ends with
+	// the instructions.
+	commands := printedCommands(stderr)
+	if want := []string{"chantier render --force", "chantier init"}; !slices.Equal(commands, want) {
+		t.Fatalf("stderr names the commands %q, want %q", commands, want)
+	}
+	runInShell(t, commands[0])
+	contains(t, "the last command's output", runInShell(t, commands[1]), harnessNames...)
 }
 
 func TestInitWithAnotherManifest(t *testing.T) {

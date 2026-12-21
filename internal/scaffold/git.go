@@ -10,10 +10,13 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/chocs-cat/chantier/internal/home"
 )
 
 // ignored are the lines of the starter .gitignore, each with paths that show
-// whether a .gitignore covers the same files.
+// whether a .gitignore covers the same files. They stay the same whichever
+// harnesses are enabled (DEC-21).
 var ignored = []struct {
 	comment string // starts a group
 	pattern string
@@ -114,7 +117,7 @@ func (s *Scaffold) repositoryProblem(path string) string {
 		return ""
 	}
 	if _, err := s.inRepository("rev-parse", "--git-dir"); err != nil {
-		return path + " isn't a git repository, so Codex and Antigravity may look for one in the folders above: move it away and run `chantier init` again"
+		return path + " isn't a git repository, so Codex and Antigravity may look for one in the folders above: move it away and run `" + home.Command(s.dir, "init") + "` again"
 	}
 	return ""
 }

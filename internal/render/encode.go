@@ -58,7 +58,7 @@ func encodeJSON(value any) ([]byte, error) {
 
 func encodeTOML(value map[string]any) ([]byte, error) {
 	var b bytes.Buffer
-	fmt.Fprintf(&b, "# Written by chantier from %s: change that file, then run chantier render.\n\n", manifest.Name)
+	fmt.Fprintf(&b, "# Written by chantier from %s: change that file, not this one.\n\n", manifest.Name)
 	enc := toml.NewEncoder(&b)
 	enc.Indent = ""
 	if err := enc.Encode(withLocalTimes(value)); err != nil {

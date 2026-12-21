@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/chocs-cat/chantier/internal/home"
 )
 
 func instructionsProblem(path string) string {
@@ -69,7 +71,7 @@ func (s *Scaffold) claudeSkillsProblem(path string) string {
 	if sameFile(path, s.path(skillsName)) {
 		return ""
 	}
-	return path + " doesn't lead to .agents/skills, so Claude Code doesn't find the skills there: move what you want to keep to .agents/skills, remove it and run `chantier init` again"
+	return path + " doesn't lead to .agents/skills, so Claude Code doesn't find the skills there: move what you want to keep to .agents/skills, remove it and run `" + home.Command(s.dir, "init") + "` again"
 }
 
 // sameFile reports whether both paths lead to the same file or folder.

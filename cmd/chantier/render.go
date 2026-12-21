@@ -21,7 +21,12 @@ func renderFiles(dirFlag string, args []string, stdout, stderr io.Writer) int {
 		return status
 	}
 
-	result, err := runRender(dirFlag, *force)
+	dir, err := home.Dir(dirFlag)
+	if err != nil {
+		printError(stderr, err)
+		return 1
+	}
+	result, err := runRender(dir, *force)
 	// Also when it failed: it may have changed files before that.
 	report := renderReport(result)
 	if err == nil && len(result.Backups)+len(result.Written)+len(result.Removed) == 0 {
@@ -32,6 +37,7 @@ func renderFiles(dirFlag string, args []string, stdout, stderr io.Writer) int {
 	}
 	if err != nil {
 		printError(stderr, err)
+		_, _ = fmt.Fprint(stderr, conflictAdvice(dir, err))
 		return 1
 	}
 	return 0
@@ -39,14 +45,8 @@ func renderFiles(dirFlag string, args []string, stdout, stderr io.Writer) int {
 
 const nothingToChange = "nothing to change\n"
 
-// printError prints the error, and how to get past files in the way when they
-// are what stopped the render.
 func printError(stderr io.Writer, err error) {
 	_, _ = fmt.Fprintln(stderr, "chantier:", err)
-	var conflict *render.ConflictError
-	if errors.As(err, &conflict) {
-		_, _ = fmt.Fprint(stderr, conflictAdvice(conflict.Conflicts))
-	}
 }
 
 // parseOptions parses the options of a command that takes no argument. When
@@ -65,11 +65,7 @@ func parseOptions(flags *flag.FlagSet, args []string) (status int, ok bool) {
 	return 0, true
 }
 
-func runRender(dirFlag string, force bool) (render.Result, error) {
-	dir, err := home.Dir(dirFlag)
-	if err != nil {
-		return render.Result{}, err
-	}
+func runRender(dir string, force bool) (render.Result, error) {
 	stateDir, err := state.Dir()
 	if err != nil {
 		return render.Result{}, err
@@ -94,10 +90,16 @@ func renderReport(result render.Result) string {
 	return b.String()
 }
 
-// conflictAdvice says how to get past the files in the way.
-func conflictAdvice(conflicts []render.Conflict) string {
+// conflictAdvice says how to get past the files in the way in the chantier
+// directory dir, in the order to do it, when they are what stopped the render.
+// Otherwise it returns nothing.
+func conflictAdvice(dir string, err error) string {
+	var conflict *render.ConflictError
+	if !errors.As(err, &conflict) {
+		return ""
+	}
 	var replaceable, fixed bool
-	for _, c := range conflicts {
+	for _, c := range conflict.Conflicts {
 		if c.Fixed {
 			fixed = true
 		} else {
@@ -105,11 +107,11 @@ func conflictAdvice(conflicts []render.Conflict) string {
 		}
 	}
 	var advice string
-	if replaceable {
-		advice += "Move what you want to keep to chantier.toml, then run `chantier render --force`: it replaces the files and keeps a copy of each.\n"
-	}
 	if fixed {
 		advice += "--force only replaces a file or a link to one, in a real folder: move the others away yourself.\n"
+	}
+	if replaceable {
+		advice += fmt.Sprintf("Move what you want to keep to chantier.toml, then run `%s`: it replaces the files and keeps a copy of each.\n", home.Command(dir, "render --force"))
 	}
 	return advice
 }

@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/chocs-cat/chantier/internal/shell"
 )
 
 // DirName is the chantier directory's name inside the user's home directory.
@@ -43,4 +45,17 @@ func Dir(override string) (string, error) {
 		return "", err
 	}
 	return In(userHome), nil
+}
+
+// Command returns the chantier command for the user to run on the chantier
+// directory dir, an absolute path, as the spec's "Creating it" section defines
+// it: it names the directory, unless that is ~/.chantier and the command would
+// act there without it.
+func Command(dir, command string) string {
+	if userHome, err := os.UserHomeDir(); err == nil && dir == In(userHome) {
+		if found, err := Dir(""); err == nil && found == dir {
+			return "chantier " + command
+		}
+	}
+	return "chantier --dir " + shell.Quote(dir) + " " + command
 }

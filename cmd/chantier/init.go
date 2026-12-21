@@ -48,6 +48,9 @@ func initialize(dirFlag string, args []string, stdout, stderr io.Writer) int {
 	}
 	if err != nil {
 		printError(stderr, err)
+		if advice := conflictAdvice(dir, err); advice != "" {
+			_, _ = fmt.Fprintf(stderr, "%sThen run `%s` again: it says what to approve in each harness.\n", advice, home.Command(dir, "init"))
+		}
 		return 1
 	}
 	return 0
@@ -72,7 +75,8 @@ func createAndRender(dir string) (scaffold.Result, render.Result, error) {
 }
 
 // trust says what the user has to approve in each harness before it uses what
-// chantier rendered, as the spec's "Trust" section describes.
+// chantier rendered, as the spec's "Trust" section describes. A successful init
+// always says it, since chantier can't always tell what is approved (DEC-22).
 var trust = map[string]string{
 	harness.ClaudeCode: `Claude Code: start "claude" there and accept the question about trusting the
 folder. When chantier.toml declares MCP servers, Claude Code also asks you to

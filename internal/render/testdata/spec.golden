@@ -42,7 +42,7 @@
   }
 }
 === .codex/config.toml
-# Written by chantier from chantier.toml: change that file, then run chantier render.
+# Written by chantier from chantier.toml: change that file, not this one.
 
 model_reasoning_effort = "high"
 

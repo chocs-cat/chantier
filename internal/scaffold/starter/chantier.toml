@@ -1,5 +1,5 @@
-# What this chantier directory gives each agent harness. Run `chantier render`
-# after changing it. Every setting is described in
+# What this chantier directory gives each agent harness. After changing it, run
+# `chantier --dir . render` from this directory. Every setting is described in
 # https://github.com/chocs-cat/chantier/blob/master/docs/spec.md#chantiertoml
 
 # The spec version this directory follows.
