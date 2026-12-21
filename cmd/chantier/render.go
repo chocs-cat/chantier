@@ -16,6 +16,7 @@ import (
 func renderFiles(dirFlag string, args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("chantier render", flag.ContinueOnError)
 	flags.SetOutput(stderr)
+	force := flags.Bool("force", false, "replace files chantier didn't write, or that were changed since, and keep a copy of each")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0
@@ -27,7 +28,7 @@ func renderFiles(dirFlag string, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	result, err := runRender(dirFlag)
+	result, err := runRender(dirFlag, *force)
 	// Also when it failed: it may have changed files before that.
 	if _, printErr := io.WriteString(stdout, renderReport(result, err == nil)); err == nil {
 		err = printErr
@@ -43,7 +44,7 @@ func renderFiles(dirFlag string, args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func runRender(dirFlag string) (render.Result, error) {
+func runRender(dirFlag string, force bool) (render.Result, error) {
 	dir, err := home.Dir(dirFlag)
 	if err != nil {
 		return render.Result{}, err
@@ -52,11 +53,14 @@ func runRender(dirFlag string) (render.Result, error) {
 	if err != nil {
 		return render.Result{}, err
 	}
-	return render.Run(dir, stateDir)
+	return render.Run(dir, stateDir, force)
 }
 
 func renderReport(result render.Result, finished bool) string {
 	var b strings.Builder
+	for _, backup := range result.Backups {
+		fmt.Fprintf(&b, "copied %s to %s\n", backup.Path, backup.Copy)
+	}
 	for _, path := range result.Written {
 		fmt.Fprintln(&b, "wrote", path)
 	}
@@ -87,7 +91,7 @@ func conflictAdvice(conflicts []render.Conflict) string {
 		advice += "Move what you want to keep to chantier.toml, then run `chantier render --force`: it replaces the files and keeps a copy of each.\n"
 	}
 	if fixed {
-		advice += "--force doesn't replace a directory, a special file or anything in a folder that isn't a real one: move those away yourself.\n"
+		advice += "--force only replaces a file or a link to one, in a real folder: move the others away yourself.\n"
 	}
 	return advice
 }

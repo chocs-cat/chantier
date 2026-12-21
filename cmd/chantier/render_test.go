@@ -26,6 +26,9 @@ const (
 func renderDir(t *testing.T, content string) (dir, stateDir string) {
 	t.Helper()
 	_, stateDir = setState(t)
+	if err := os.Mkdir(stateDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	dir = t.TempDir()
 	put(t, filepath.Join(dir, manifest.Name), content)
 	return dir, stateDir
@@ -505,5 +508,161 @@ func TestRenderFailures(t *testing.T) {
 		if _, err := os.Lstat(filepath.Join(stateDir, recordFile)); !os.IsNotExist(err) {
 			t.Error("there is a record")
 		}
+	})
+}
+
+// backups returns the copies a forced render said it made, by the file each
+// is of, and checks that only the user can read them.
+func backups(t *testing.T, stdout, stateDir string) map[string]string {
+	t.Helper()
+	copies := map[string]string{}
+	for line := range strings.Lines(stdout) {
+		rest, ok := strings.CutPrefix(line, "copied ")
+		if !ok {
+			continue
+		}
+		from, to, _ := strings.Cut(strings.TrimSuffix(rest, "\n"), " to ")
+		if !strings.HasPrefix(to, filepath.Join(stateDir, "backups")+"/") {
+			t.Errorf("%s was copied to %s, want it in %s", from, to, stateDir)
+		}
+		info, err := os.Lstat(to)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Mode() != 0o600 {
+			t.Errorf("%s has mode %v, want 0600", to, info.Mode())
+		}
+		copies[from] = read(t, to)
+	}
+	return copies
+}
+
+func TestForceKeepsACopy(t *testing.T) {
+	const codexToo = `
+spec = 1
+harnesses.enabled = ["claude-code", "codex"]
+`
+	dir, stateDir := renderDir(t, oneServer)
+	renderIn(t, 0, dir)
+	var (
+		settings  = filepath.Join(dir, ".claude/settings.json") // edited
+		servers   = filepath.Join(dir, ".mcp.json")             // edited, and to be removed
+		config    = filepath.Join(dir, ".codex/config.toml")    // a link to a file of the user's
+		elsewhere = filepath.Join(t.TempDir(), "config.toml")
+	)
+	put(t, filepath.Join(dir, manifest.Name), codexToo)
+	put(t, settings, "edited \x00\xff\r\n")
+	put(t, servers, "edited too")
+	put(t, elsewhere, "mine = true")
+	symlink(t, elsewhere, config)
+	for _, path := range []string{settings, elsewhere} {
+		if err := os.Chmod(path, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	target := tree(t, filepath.Dir(elsewhere))
+
+	stdout, _ := renderIn(t, 0, dir, "--force")
+	want := map[string]string{settings: "edited \x00\xff\r\n", servers: "edited too", config: "mine = true"}
+	first := backups(t, stdout, stateDir)
+	if !maps.Equal(first, want) {
+		t.Errorf("copied %q, want %q", first, want)
+	}
+	contains(t, "the output", stdout, "wrote "+settings, "wrote "+config, "removed "+servers)
+	checkUnchanged(t, target, tree(t, filepath.Dir(elsewhere)))
+	if info, err := os.Lstat(config); err != nil || !info.Mode().IsRegular() {
+		t.Errorf("%s is still a link: %v, %v", config, info, err)
+	}
+
+	// They are chantier's now, and there is nothing left to copy.
+	before := tree(t, dir, stateDir)
+	for _, args := range [][]string{nil, {"--force"}} {
+		if stdout, _ := renderIn(t, 0, dir, args...); stdout != "nothing to change\n" {
+			t.Errorf("the next render printed %q", stdout)
+		}
+	}
+	checkUnchanged(t, before, tree(t, dir, stateDir))
+
+	// Forcing again right away, for the same file, keeps the first copy.
+	put(t, settings, "edited again")
+	stdout, _ = renderIn(t, 0, dir, "--force")
+	if got, want := backups(t, stdout, stateDir), map[string]string{settings: "edited again"}; !maps.Equal(got, want) {
+		t.Errorf("copied %q, want %q", got, want)
+	}
+	after := tree(t, stateDir)
+	for path, value := range before {
+		if strings.HasPrefix(path, filepath.Join(stateDir, "backups")+"/") && after[path] != value {
+			t.Errorf("the backup %s was changed", path)
+		}
+	}
+}
+
+func TestForceMakesNoBackupWhenNothingIsInTheWay(t *testing.T) {
+	dir, stateDir := renderDir(t, oneServer)
+	stdout, _ := renderIn(t, 0, dir, "--force")
+	contains(t, "the output", stdout, "wrote "+filepath.Join(dir, ".mcp.json"))
+	put(t, filepath.Join(dir, manifest.Name), strings.ReplaceAll(oneServer, `"x"`, `"y"`))
+	renderIn(t, 0, dir, "--force")
+	if _, err := os.Lstat(filepath.Join(stateDir, "backups")); !os.IsNotExist(err) {
+		t.Errorf("there is a backups directory: %v", err)
+	}
+}
+
+// What a forced render can't copy or replace stops it before any change, even
+// when it could replace another file in the way.
+func TestForceStops(t *testing.T) {
+	tests := []struct {
+		name   string
+		change func(t *testing.T, dir, stateDir string)
+		want   string // on stderr
+	}{
+		{"failing backup", func(t *testing.T, _, stateDir string) {
+			put(t, filepath.Join(stateDir, "backups"), "")
+		}, "backup"},
+		{"directory", func(t *testing.T, dir, _ string) {
+			put(t, filepath.Join(dir, ".mcp.json", "file"), "")
+		}, ".mcp.json: it is a directory"},
+		{"link to a directory", func(t *testing.T, dir, _ string) {
+			symlink(t, dir, filepath.Join(dir, ".mcp.json"))
+		}, ".mcp.json: it is a symbolic link to something"},
+		{"link to nothing", func(t *testing.T, dir, _ string) {
+			symlink(t, "nowhere", filepath.Join(dir, ".mcp.json"))
+		}, ".mcp.json: it is a symbolic link that leads nowhere"},
+		{"folder that is a link", func(t *testing.T, dir, _ string) {
+			if err := os.Rename(filepath.Join(dir, ".claude"), filepath.Join(dir, "elsewhere")); err != nil {
+				t.Fatal(err)
+			}
+			symlink(t, "elsewhere", filepath.Join(dir, ".claude"))
+		}, ".claude, is a symbolic link"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir, stateDir := renderDir(t, oneServer)
+			put(t, filepath.Join(dir, ".claude/settings.json"), "mine")
+			tt.change(t, dir, stateDir)
+			before := tree(t, dir, stateDir)
+			_, stderr := renderIn(t, 1, dir, "--force")
+			contains(t, "stderr", stderr, tt.want)
+			checkUnchanged(t, before, tree(t, dir, stateDir))
+		})
+	}
+
+	// The second of two copies fails: the first file is left alone too.
+	t.Run("unreadable file", func(t *testing.T) {
+		if os.Getuid() == 0 {
+			t.Skip("root can read anything")
+		}
+		dir, _ := renderDir(t, oneServer)
+		put(t, filepath.Join(dir, ".claude/settings.json"), "mine")
+		secret := filepath.Join(t.TempDir(), "secret")
+		put(t, secret, "")
+		if err := os.Chmod(secret, 0); err != nil {
+			t.Fatal(err)
+		}
+		symlink(t, secret, filepath.Join(dir, ".mcp.json"))
+		before := tree(t, dir)
+		_, stderr := renderIn(t, 1, dir, "--force")
+		contains(t, "stderr", stderr, "back up "+filepath.Join(dir, ".mcp.json"))
+		checkUnchanged(t, before, tree(t, dir))
 	})
 }

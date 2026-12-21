@@ -24,6 +24,7 @@ const lockWait = 30 * time.Second
 
 // Result says what a render did. Its paths are absolute.
 type Result struct {
+	Backups []Backup
 	Written []string
 	Removed []string
 	Skipped []Skipped
@@ -54,9 +55,10 @@ func (e *ConflictError) Error() string {
 }
 
 // Run renders the chantier directory dir, an absolute path, with the record in
-// stateDir. When it fails after it started writing, the result says what it
-// did, and running it again finishes the work.
-func Run(dir, stateDir string) (result Result, err error) {
+// stateDir. When force is set it replaces files in the way, after copying them
+// to the state directory (DEC-12). When it fails after it started writing, the
+// result says what it did, and running it again finishes the work.
+func Run(dir, stateDir string, force bool) (result Result, err error) {
 	lock, err := os.OpenFile(filepath.Join(stateDir, lockName), os.O_RDWR|os.O_CREATE, state.FileMode)
 	if err != nil {
 		return Result{}, fmt.Errorf("open the render lock: %w", err)
@@ -82,7 +84,7 @@ func Run(dir, stateDir string) (result Result, err error) {
 		return Result{}, err
 	}
 
-	p, err := newPlan(dir, files, rec[dir])
+	p, err := newPlan(dir, files, rec[dir], force)
 	if err != nil {
 		return Result{}, err
 	}
@@ -91,6 +93,10 @@ func Run(dir, stateDir string) (result Result, err error) {
 	}
 
 	result.Skipped = skipped
+	// Every copy comes before the first change.
+	if result.Backups, err = backUp(dir, stateDir, p.backup); err != nil {
+		return result, err
+	}
 	own := p.recorded
 	// save brings the record in step after each change, so a render cut short
 	// leaves at most one file it doesn't know as chantier's, and that one
@@ -136,6 +142,7 @@ func Run(dir, stateDir string) (result Result, err error) {
 // plan is what a render has to do, decided before it changes anything.
 type plan struct {
 	conflicts []Conflict
+	backup    []string // the files in the way that a forced render replaces
 	write     []File
 	remove    []string
 	// recorded holds the directory's entries in the record as they should be
@@ -146,7 +153,7 @@ type plan struct {
 
 // newPlan compares the files the manifest calls for, and those recorded
 // before, with what is in the directory.
-func newPlan(dir string, files []File, recorded map[string]string) (*plan, error) {
+func newPlan(dir string, files []File, recorded map[string]string, force bool) (*plan, error) {
 	p := &plan{recorded: map[string]string{}}
 	maps.Copy(p.recorded, recorded)
 
@@ -167,6 +174,9 @@ func newPlan(dir string, files []File, recorded map[string]string) (*plan, error
 			p.recorded[f.Path] = hash(f.Content)
 		case found.regular && known && hash(found.content) == sum:
 			p.write = append(p.write, f)
+		case force && !found.fixed:
+			p.backup = append(p.backup, f.Path)
+			p.write = append(p.write, f)
 		default:
 			p.conflict(dir, f.Path, found.reason(known), found.fixed)
 		}
@@ -186,6 +196,9 @@ func newPlan(dir string, files []File, recorded map[string]string) (*plan, error
 		case found.badFolder != "":
 			p.conflict(dir, name, found.badFolder, true)
 		case found.regular && hash(found.content) == recorded[name]:
+			p.remove = append(p.remove, name)
+		case force && !found.fixed:
+			p.backup = append(p.backup, name)
 			p.remove = append(p.remove, name)
 		default:
 			p.conflict(dir, name, found.reason(true), found.fixed)
@@ -252,6 +265,12 @@ func inspect(dir, name string) (found, error) {
 		}
 	case info.Mode()&fs.ModeSymlink != 0:
 		f.other = "it is a symbolic link"
+		// Only a file can be copied before the link is replaced.
+		if to, err := os.Stat(target); err != nil {
+			f.other, f.fixed = "it is a symbolic link that leads nowhere", true
+		} else if !to.Mode().IsRegular() {
+			f.other, f.fixed = "it is a symbolic link to something other than a file", true
+		}
 	case info.IsDir():
 		f.other, f.fixed = "it is a directory", true
 	default:
