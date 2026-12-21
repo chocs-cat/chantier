@@ -55,14 +55,7 @@ func Check(dir string) (*Scaffold, error) {
 	if err := render.CheckDir(dir); err != nil {
 		return nil, err
 	}
-	switch info, err := os.Stat(dir); {
-	case err == nil && !info.IsDir():
-		return nil, fmt.Errorf("%s isn't a directory", dir)
-	case errors.Is(err, fs.ErrNotExist):
-		if exists(dir) {
-			return nil, fmt.Errorf("%s is a symbolic link that leads nowhere", dir)
-		}
-	case err != nil:
+	if err := checkPlace(dir); err != nil {
 		return nil, err
 	}
 
@@ -86,6 +79,32 @@ func Check(dir string) (*Scaffold, error) {
 		return nil, fmt.Errorf("the chantier directory is a git repository, and git is needed to create it: %w", err)
 	}
 	return s, nil
+}
+
+// checkPlace checks that dir is a directory, a link to one, or missing. It
+// looks at dir itself before what it leads to: the other way round, a directory
+// another init creates in between would pass for a link that leads nowhere.
+func checkPlace(dir string) error {
+	info, err := os.Lstat(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if info.Mode()&fs.ModeSymlink != 0 {
+		info, err = os.Stat(dir)
+		if errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("%s is a symbolic link that leads nowhere", dir)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("%s isn't a directory", dir)
+	}
+	return nil
 }
 
 // Create creates what is missing. When it fails, the result says what it

@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -535,4 +536,27 @@ func TestCreateAtOnce(t *testing.T) {
 	}
 	checkOwnRepository(t, dir)
 	checkNoTemporaryFiles(t, dir)
+}
+
+// A directory that another init creates during the check doesn't stop this one.
+func TestCheckPlaceWhileItIsCreated(t *testing.T) {
+	parent := t.TempDir()
+	for i := range 300 {
+		dir := filepath.Join(parent, strconv.Itoa(i))
+		made := make(chan error, 1)
+		go func() { made <- os.Mkdir(dir, 0o700) }()
+		for done := false; !done; {
+			select {
+			case err := <-made:
+				if err != nil {
+					t.Fatal(err)
+				}
+				done = true
+			default:
+			}
+			if err := checkPlace(dir); err != nil {
+				t.Fatalf("checkPlace() = %v while the directory was created", err)
+			}
+		}
+	}
 }
