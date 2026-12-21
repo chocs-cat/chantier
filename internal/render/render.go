@@ -24,10 +24,12 @@ const lockWait = 30 * time.Second
 
 // Result says what a render did. Its paths are absolute.
 type Result struct {
-	Backups []Backup
-	Written []string
-	Removed []string
-	Skipped []Skipped
+	// Harnesses are the ones the manifest enables.
+	Harnesses []string
+	Backups   []Backup
+	Written   []string
+	Removed   []string
+	Skipped   []Skipped
 }
 
 // Conflict is a file in the way of a rendered one, and why it isn't
@@ -47,7 +49,7 @@ type ConflictError struct {
 
 func (e *ConflictError) Error() string {
 	var b strings.Builder
-	b.WriteString("nothing was changed, because of files in the way:")
+	b.WriteString("nothing was rendered, because of files in the way:")
 	for _, c := range e.Conflicts {
 		fmt.Fprintf(&b, "\n  %s: %s", c.Path, c.Reason)
 	}
@@ -92,7 +94,7 @@ func Run(dir, stateDir string, force bool) (result Result, err error) {
 		return Result{}, &ConflictError{Conflicts: p.conflicts}
 	}
 
-	result.Skipped = skipped
+	result.Harnesses, result.Skipped = m.Harnesses, skipped
 	// Every copy comes before the first change.
 	if result.Backups, err = backUp(dir, stateDir, p.backup); err != nil {
 		return result, err

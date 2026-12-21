@@ -21,23 +21,46 @@ go install github.com/chocs-cat/chantier/cmd/chantier@latest
 
 ## Usage
 
-The chantier directory is `~/.chantier`. Set `CHANTIER_HOME` to an absolute
-path to move it, or pass `--dir <path>` for one run. For now `chantier`
-prints where the directory is:
+Set the directory up with `chantier init`. It needs `git`, since the directory
+is a repository of its own:
 
 ```console
-$ chantier
-/Users/you/.chantier
-$ CHANTIER_HOME=/srv/chantier chantier
-/srv/chantier
+$ chantier init
+created /Users/you/.chantier
+created /Users/you/.chantier/.git
+created /Users/you/.chantier/.gitignore
+created /Users/you/.chantier/AGENTS.md
+created /Users/you/.chantier/CLAUDE.md
+created /Users/you/.chantier/.agents/skills
+created /Users/you/.chantier/.claude/skills
+created /Users/you/.chantier/chantier.toml
+wrote /Users/you/.chantier/.claude/settings.json
+wrote /Users/you/.chantier/.codex/config.toml
+wrote /Users/you/.chantier/.agents/hooks.json
 ```
+
+It then says what to approve in each harness: trusting the directory and, for
+Codex, chantier's session hook. After that, start a session there:
+
+```bash
+cd ~/.chantier && claude
+```
+
+`chantier init` only adds what is missing and never changes a file of yours, so
+you can run it again, or in a directory you started by hand. It never commits:
+that is up to you.
+
+Set `CHANTIER_HOME` to an absolute path to keep the directory somewhere other
+than `~/.chantier`, or pass `--dir <path>` for one run. `chantier` alone prints
+where it is.
 
 ### Configure it
 
-There is no command to set the directory up yet, so create it by hand (`git
-init ~/.chantier`: Codex and Antigravity look for the repository) and write a
-`chantier.toml` in it. The file declares the MCP servers, and any settings of
-your own, once for every harness:
+- `AGENTS.md` holds the instructions every session there gets. Lines for Claude
+  Code alone go in `CLAUDE.md`, after its `@AGENTS.md`.
+- Skills go in `.agents/skills/<name>/SKILL.md`.
+- `chantier.toml` declares the MCP servers, and any settings of your own, once
+  for every harness:
 
 ```toml
 spec = 1
