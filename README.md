@@ -34,9 +34,9 @@ $ CHANTIER_HOME=/srv/chantier chantier
 
 ### Configure it
 
-There is no command to set the directory up yet, so create it by hand
-(`git init ~/.chantier`: Codex and Antigravity look for the repository) and
-write a `chantier.toml` in it. The file declares the MCP servers, and any settings of
+There is no command to set the directory up yet, so create it by hand (`git
+init ~/.chantier`: Codex and Antigravity look for the repository) and write a
+`chantier.toml` in it. The file declares the MCP servers, and any settings of
 your own, once for every harness:
 
 ```toml

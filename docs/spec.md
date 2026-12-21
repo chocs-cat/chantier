@@ -281,14 +281,14 @@ all that would, and changes nothing.
 
 `chantier render --force` goes ahead in the first two cases. It first copies
 each file in the way that it is about to overwrite or remove to `backups/` in
-the state directory, readable only by the user since the file may hold
-secrets, and says where the copy is (DEC-12). It makes every copy before it
-changes anything, and if it can't make one, it stops with every file as it
-was. For a symbolic link, it copies the file the link points to, then
-replaces the link and leaves its target alone. A directory in a rendered file's
-place stops chantier even with `--force`, and so does a link that doesn't lead
-to a file, or a file whose folder is a link or isn't a directory. chantier never deletes or overwrites a
-backup.
+the state directory, readable only by the user since the file may hold secrets,
+and says where the copy is (DEC-12). It makes every copy before it changes
+anything, and if it can't make one, it stops with every file as it was. For a
+symbolic link, it copies the file the link points to, then replaces the link
+and leaves its target alone. A directory in a rendered file's place stops
+chantier even with `--force`, and so does a link that doesn't lead to a file,
+or a file whose folder is a link or isn't a directory. chantier never deletes
+or overwrites a backup.
 
 JSON has no comments, so the record, not a header in the file, is what marks
 a file as rendered. A rendered TOML file also starts with a comment naming
