@@ -267,9 +267,10 @@ standard input, and the command appends an entry to the index:
   `title` when the harness gives them.
 - A session is indexed once, under the time it first started; a resumed or
   compacted session doesn't add an entry, even when its start wasn't
-  recorded. A session forked from another is a new one. Subagent sessions
-  aren't indexed (Antigravity: a `conversationId` other than its
-  `rootConversationId`).
+  recorded; Antigravity doesn't say how a session started, so there such a
+  session is indexed when it is resumed. A session forked from another is a
+  new one. Subagent sessions aren't indexed (Antigravity: a `conversationId`
+  other than its `rootConversationId`).
 - Whatever adds an entry holds an exclusive `flock` on the index while it
   checks for the session and appends, so sessions starting at once are each
   indexed once. An entry starts on a line of its own, even after a line that

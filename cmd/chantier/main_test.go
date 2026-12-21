@@ -14,7 +14,7 @@ func TestRunPrintsDir(t *testing.T) {
 	t.Setenv(home.EnvVar, filepath.Join(dir, "env"))
 
 	var stdout, stderr bytes.Buffer
-	if code := run([]string{"--dir", dir}, &stdout, &stderr); code != 0 {
+	if code := run([]string{"--dir", dir}, strings.NewReader(""), &stdout, &stderr); code != 0 {
 		t.Fatalf("run() = %d, stderr %q", code, stderr.String())
 	}
 	if got := strings.TrimSpace(stdout.String()); got != dir {
@@ -26,7 +26,7 @@ func TestRunRejectsRelativeEnv(t *testing.T) {
 	t.Setenv(home.EnvVar, "relative")
 
 	var stdout, stderr bytes.Buffer
-	if code := run(nil, &stdout, &stderr); code != 1 {
+	if code := run(nil, strings.NewReader(""), &stdout, &stderr); code != 1 {
 		t.Fatalf("run() = %d, want 1", code)
 	}
 	if stdout.Len() != 0 {
@@ -39,8 +39,20 @@ func TestRunRejectsRelativeEnv(t *testing.T) {
 
 func TestRunUnknownFlag(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	if code := run([]string{"--nope"}, &stdout, &stderr); code != 2 {
+	if code := run([]string{"--nope"}, strings.NewReader(""), &stdout, &stderr); code != 2 {
 		t.Fatalf("run() = %d, want 2", code)
+	}
+}
+
+func TestRunUnknownCommand(t *testing.T) {
+	for _, args := range [][]string{{"nope"}, {"sessions"}, {"sessions", "nope"}} {
+		var stdout, stderr bytes.Buffer
+		if code := run(args, strings.NewReader(""), &stdout, &stderr); code != 2 {
+			t.Errorf("run(%q) = %d, want 2", args, code)
+		}
+		if stdout.Len() != 0 || !strings.Contains(stderr.String(), strings.Join(args, " ")) {
+			t.Errorf("run(%q) printed %q and %q, want an error naming the command", args, stdout.String(), stderr.String())
+		}
 	}
 }
 
@@ -52,7 +64,7 @@ func TestRunVersion(t *testing.T) {
 	t.Setenv(home.EnvVar, "relative")
 
 	var stdout, stderr bytes.Buffer
-	if code := run([]string{"--version"}, &stdout, &stderr); code != 0 {
+	if code := run([]string{"--version"}, strings.NewReader(""), &stdout, &stderr); code != 0 {
 		t.Fatalf("run() = %d, stderr %q", code, stderr.String())
 	}
 	if got := strings.TrimSpace(stdout.String()); got != "chantier 1.2.3" {
