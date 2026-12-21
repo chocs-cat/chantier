@@ -1,5 +1,6 @@
 // Command chantier manages the chantier directory. For now it prints where
-// that directory is, and records sessions for the harnesses' session hooks.
+// that directory is, records sessions for the harnesses' session hooks, and
+// launches MCP servers for them.
 package main
 
 import (
@@ -58,10 +59,22 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 0
 	}
 
-	if command := flags.Args(); len(command) >= 2 && command[0] == "sessions" && command[1] == "record" {
+	command := flags.Args()
+	switch {
+	case len(command) == 0:
+	case len(command) >= 2 && command[0] == "sessions" && command[1] == "record":
 		recordSession(*dir, command[2:], stdin)
 		return 0
-	} else if len(command) > 0 {
+	case len(command) == 3 && command[0] == "mcp" && command[1] == "exec":
+		if err := launchServer(*dir, command[2]); err != nil {
+			_, _ = fmt.Fprintln(stderr, "chantier:", err)
+			return 1
+		}
+		return 0
+	case len(command) >= 2 && command[0] == "mcp" && command[1] == "exec":
+		_, _ = fmt.Fprintln(stderr, "chantier: mcp exec takes one argument, the MCP server's name")
+		return 2
+	default:
 		_, _ = fmt.Fprintf(stderr, "chantier: unknown command %q\n", strings.Join(command, " "))
 		return 2
 	}
