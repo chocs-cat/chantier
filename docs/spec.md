@@ -196,10 +196,18 @@ model_reasoning_effort = "high"
 
 - `spec` is required. A chantier that doesn't know the version refuses to
   render rather than guess.
-- `harnesses` defaults to every harness chantier supports.
+- `harnesses` defaults to every harness chantier supports. The manifest
+  `chantier init` writes names them all, whichever are installed (DEC-14).
 - A server has `command` (with optional `args`, `env` and `cwd`) or `url`
   (with optional `headers` and `bearer`). `env` and `headers` values are
   strings or environment references.
+- A string is passed on as it is, so every harness must read it the same way:
+  one containing `${`, which only some harnesses expand, is an error in a
+  server's table. Use an environment reference instead.
+- A key or table the spec doesn't define is an error that names it, and
+  nothing is rendered (DEC-13). The tables copied into a harness's file are
+  the exception: chantier doesn't check what is in them, except that a server
+  declared both there and under `[mcp.servers]` is an error.
 
 ## Rendering
 
@@ -211,13 +219,25 @@ the [state directory](#state).
 A rendered file belongs to chantier only while it is exactly what chantier
 last wrote:
 
-- **No record, but the file exists:** it is the user's. chantier stops,
-  says so, and writes nothing over it.
+- **No record, but the file exists:** it is the user's. chantier stops and
+  names the file, unless it already holds exactly what chantier would write;
+  then chantier records it as its own.
 - **Recorded, but changed since:** someone edited it by hand. chantier stops
-  and names the file; `chantier render --force` overwrites it.
+  and names the file.
 - **Recorded and unchanged:** chantier rewrites it, or removes it when the
   manifest no longer calls for it (a harness dropped, its last server
   removed).
+- **Recorded, but missing:** chantier writes it again, if the manifest still
+  calls for it.
+
+chantier checks every file before it writes any: when one stops it, it names
+all that would, and changes nothing.
+
+`chantier render --force` goes ahead in the first two cases. It first copies
+each file it is about to overwrite or remove to `backups/` in the state
+directory, readable only by the user since the file may hold secrets, and
+says where the copy is (DEC-12). If it can't make the copy, it leaves the
+file alone and stops. chantier never deletes a backup.
 
 JSON has no comments, so the record, not a header in the file, is what marks
 a file as rendered. A rendered TOML file also starts with a comment naming
@@ -261,6 +281,10 @@ trusts it. The user trusts the chantier directory once in each harness.
 `chantier init` says so, and `chantier doctor` reports trust for each harness
 that records it in a file chantier can read.
 
+Codex also asks the user to review each hook before it first runs, and again
+when the hook's definition changes. Until then it doesn't run chantier's
+session hook, and its sessions aren't indexed; `chantier init` says this too.
+
 ## State
 
 chantier keeps its own state outside the chantier directory, so agents
@@ -270,6 +294,7 @@ working there never see or load it (DEC-4): in `$XDG_STATE_HOME/chantier`, or
 - `render.json`: the render record, keyed by the chantier directory's
   absolute path.
 - `sessions.jsonl`: the session index.
+- `backups/`: copies of the files `chantier render --force` replaced.
 - `chantier.log`: problems from commands that must stay silent.
 
 ## Commands
