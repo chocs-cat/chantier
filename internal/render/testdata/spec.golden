@@ -1,0 +1,92 @@
+=== .claude/settings.json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "command": "chantier --dir '/home/someone/.chantier' sessions record claude-code",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(git status:*)"
+    ]
+  }
+}
+=== .mcp.json
+{
+  "mcpServers": {
+    "figma": {
+      "type": "http",
+      "url": "https://mcp.figma.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${FIGMA_TOKEN}"
+      }
+    },
+    "github": {
+      "command": "github-mcp-server",
+      "args": [
+        "stdio"
+      ],
+      "env": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}",
+        "GITHUB_TOOLSETS": "repos,issues"
+      }
+    }
+  }
+}
+=== .codex/config.toml
+# Written by chantier from chantier.toml: change that file, then run chantier render.
+
+model_reasoning_effort = "high"
+
+[hooks]
+
+[[hooks.SessionStart]]
+
+[[hooks.SessionStart.hooks]]
+command = "chantier --dir '/home/someone/.chantier' sessions record codex"
+timeout = 10
+type = "command"
+
+[mcp_servers]
+[mcp_servers.figma]
+url = "https://mcp.figma.com/mcp"
+bearer_token_env_var = "FIGMA_TOKEN"
+[mcp_servers.github]
+command = "chantier"
+args = ["--dir", "/home/someone/.chantier", "mcp", "exec", "github"]
+env_vars = ["GITHUB_TOKEN"]
+=== .agents/hooks.json
+{
+  "chantier": {
+    "SessionStart": [
+      {
+        "command": "chantier --dir '/home/someone/.chantier' sessions record antigravity",
+        "timeout": 10,
+        "type": "command"
+      }
+    ]
+  }
+}
+=== .agents/mcp_config.json
+{
+  "mcpServers": {
+    "github": {
+      "command": "chantier",
+      "args": [
+        "--dir",
+        "/home/someone/.chantier",
+        "mcp",
+        "exec",
+        "github"
+      ]
+    }
+  }
+}

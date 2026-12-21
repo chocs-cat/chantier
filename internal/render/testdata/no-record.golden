@@ -1,0 +1,14 @@
+=== .claude/settings.json
+{
+  "hooks": "off"
+}
+=== .agents/hooks.json
+{
+  "mine": {
+    "Stop": [
+      {
+        "command": "./mine.sh"
+      }
+    ]
+  }
+}

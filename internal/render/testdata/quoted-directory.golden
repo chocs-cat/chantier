@@ -1,0 +1,71 @@
+=== .claude/settings.json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "command": "chantier --dir '/home/someone/it'\\''s \"a\" $dir' sessions record claude-code",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ]
+  }
+}
+=== .mcp.json
+{
+  "mcpServers": {
+    "x": {
+      "command": "x",
+      "env": {
+        "A": "${B}"
+      }
+    }
+  }
+}
+=== .codex/config.toml
+# Written by chantier from chantier.toml: change that file, then run chantier render.
+
+[hooks]
+
+[[hooks.SessionStart]]
+
+[[hooks.SessionStart.hooks]]
+command = "chantier --dir '/home/someone/it'\\''s \"a\" $dir' sessions record codex"
+timeout = 10
+type = "command"
+
+[mcp_servers]
+[mcp_servers.x]
+command = "chantier"
+args = ["--dir", "/home/someone/it's \"a\" $dir", "mcp", "exec", "x"]
+env_vars = ["B"]
+=== .agents/hooks.json
+{
+  "chantier": {
+    "SessionStart": [
+      {
+        "command": "chantier --dir '/home/someone/it'\\''s \"a\" $dir' sessions record antigravity",
+        "timeout": 10,
+        "type": "command"
+      }
+    ]
+  }
+}
+=== .agents/mcp_config.json
+{
+  "mcpServers": {
+    "x": {
+      "command": "chantier",
+      "args": [
+        "--dir",
+        "/home/someone/it's \"a\" $dir",
+        "mcp",
+        "exec",
+        "x"
+      ]
+    }
+  }
+}

@@ -1,0 +1,179 @@
+skipped bearer for antigravity
+skipped headers for antigravity
+=== .mcp.json
+{
+  "mcpServers": {
+    "bearer": {
+      "type": "http",
+      "url": "https://example.com/bearer",
+      "headers": {
+        "Authorization": "Bearer ${BEARER}"
+      }
+    },
+    "headers": {
+      "type": "http",
+      "url": "https://example.com/headers",
+      "headers": {
+        "X-Key": "${KEY}",
+        "X-Plain": "plain"
+      }
+    },
+    "in-directory": {
+      "command": "chantier",
+      "args": [
+        "--dir",
+        "/home/someone/.chantier",
+        "mcp",
+        "exec",
+        "in-directory"
+      ]
+    },
+    "in-directory-with-secret": {
+      "command": "chantier",
+      "args": [
+        "--dir",
+        "/home/someone/.chantier",
+        "mcp",
+        "exec",
+        "in-directory-with-secret"
+      ]
+    },
+    "open": {
+      "type": "http",
+      "url": "https://example.com/open?a=1&b=2",
+      "headers": {
+        "X-Plain": "plain"
+      }
+    },
+    "plain": {
+      "command": "plain-server",
+      "args": [
+        "--verbose",
+        "a b",
+        "<&>"
+      ],
+      "env": {
+        "A": "x \"y\" $HOME",
+        "B": "2"
+      }
+    },
+    "renamed": {
+      "command": "renamed-server",
+      "args": [
+        "x"
+      ],
+      "env": {
+        "ALSO": "${MY_TOKEN}",
+        "KEEP": "${KEEP}",
+        "PLAIN": "p",
+        "TOKEN": "${MY_TOKEN}"
+      }
+    },
+    "same-name": {
+      "command": "same-server",
+      "env": {
+        "OTHER": "${OTHER}",
+        "PLAIN": "p",
+        "TOKEN": "${TOKEN}"
+      }
+    }
+  }
+}
+=== .codex/config.toml
+# Written by chantier from chantier.toml: change that file, then run chantier render.
+
+[mcp_servers]
+[mcp_servers.bearer]
+url = "https://example.com/bearer"
+bearer_token_env_var = "BEARER"
+[mcp_servers.codex-only]
+command = "codex-server"
+[mcp_servers.headers]
+url = "https://example.com/headers"
+[mcp_servers.headers.http_headers]
+X-Plain = "plain"
+[mcp_servers.headers.env_http_headers]
+X-Key = "KEY"
+[mcp_servers.in-directory]
+command = "directory-server"
+cwd = "/home/someone/.chantier/tools/server"
+[mcp_servers.in-directory-with-secret]
+command = "directory-server"
+cwd = "/srv/server"
+env_vars = ["TOKEN"]
+[mcp_servers.open]
+url = "https://example.com/open?a=1&b=2"
+[mcp_servers.open.http_headers]
+X-Plain = "plain"
+[mcp_servers.plain]
+command = "plain-server"
+args = ["--verbose", "a b", "<&>"]
+[mcp_servers.plain.env]
+A = "x \"y\" $HOME"
+B = "2"
+[mcp_servers.renamed]
+command = "chantier"
+args = ["--dir", "/home/someone/.chantier", "mcp", "exec", "renamed"]
+env_vars = ["KEEP", "MY_TOKEN"]
+[mcp_servers.same-name]
+command = "same-server"
+env_vars = ["OTHER", "TOKEN"]
+[mcp_servers.same-name.env]
+PLAIN = "p"
+=== .agents/mcp_config.json
+{
+  "mcpServers": {
+    "in-directory": {
+      "command": "directory-server",
+      "cwd": "/home/someone/.chantier/tools/server"
+    },
+    "in-directory-with-secret": {
+      "command": "chantier",
+      "args": [
+        "--dir",
+        "/home/someone/.chantier",
+        "mcp",
+        "exec",
+        "in-directory-with-secret"
+      ]
+    },
+    "open": {
+      "serverUrl": "https://example.com/open?a=1&b=2",
+      "headers": {
+        "X-Plain": "plain"
+      }
+    },
+    "plain": {
+      "command": "plain-server",
+      "args": [
+        "--verbose",
+        "a b",
+        "<&>"
+      ],
+      "env": {
+        "A": "x \"y\" $HOME",
+        "B": "2"
+      }
+    },
+    "renamed": {
+      "command": "chantier",
+      "args": [
+        "--dir",
+        "/home/someone/.chantier",
+        "mcp",
+        "exec",
+        "renamed"
+      ]
+    },
+    "same-name": {
+      "command": "chantier",
+      "args": [
+        "--dir",
+        "/home/someone/.chantier",
+        "mcp",
+        "exec",
+        "same-name"
+      ]
+    }
+  }
+}

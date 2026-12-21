@@ -53,6 +53,11 @@ func start(server manifest.Server) error {
 		if err := os.Chdir(server.Cwd); err != nil {
 			return err
 		}
+		// A program may take its directory from PWD, which otherwise still
+		// names the harness's.
+		if _, ok := env["PWD"]; !ok {
+			env["PWD"] = server.Cwd
+		}
 	}
 	// Set in this process, since the command is looked up on the PATH the
 	// server gets.

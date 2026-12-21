@@ -105,7 +105,7 @@ cwd = "work"
 	}
 	input := "{\"jsonrpc\":\"2.0\"}\r\n\x00\xff no final newline"
 	cmd := chantier(t, []string{
-		"TEST_SECRET=s3cr3t", "TEST_EMPTY=", "OVERRIDDEN=old", "INHERITED=yes", "SWAP_A=a", "SWAP_B=b",
+		"TEST_SECRET=s3cr3t", "TEST_EMPTY=", "OVERRIDDEN=old", "INHERITED=yes", "SWAP_A=a", "SWAP_B=b", "PWD=/stale",
 	}, "--dir", dir, "mcp", "exec", "helper")
 	cmd.Stdin = strings.NewReader(input)
 	var stdout, stderr bytes.Buffer
@@ -135,6 +135,7 @@ cwd = "work"
 	}
 	for _, want := range []string{
 		"PLAIN=a b", "RENAMED=s3cr3t", "TEST_EMPTY=", "OVERRIDDEN=new", "INHERITED=yes", "SWAP_A=b", "SWAP_B=a",
+		"PWD=" + filepath.Join(dir, "work"),
 	} {
 		name, _, _ := strings.Cut(want, "=")
 		var set []string
@@ -180,6 +181,30 @@ env = { PATH = "`+bin+`" }
 	}
 	if wantInfo, err := os.Stat(cwd); err != nil || !os.SameFile(gotInfo, wantInfo) {
 		t.Errorf("working directory is %q, want %q", got.Cwd, cwd)
+	}
+}
+
+// A PWD the manifest sets stays, even beside a cwd.
+func TestLaunchKeepsTheManifestsPWD(t *testing.T) {
+	dir := chantierDir(t, `
+spec = 1
+[mcp.servers.helper]
+command = "HELPER"
+args = ["`+helperArg+`"]
+env = { PWD = "/from/the/manifest" }
+cwd = "."
+`)
+	stdout, err := chantier(t, nil, "--dir", dir, "mcp", "exec", "helper").Output()
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != helperExit {
+		t.Fatalf("Output() error = %v, want exit status %d", err, helperExit)
+	}
+	var got started
+	if err := json.Unmarshal(stdout, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Cwd != dir || !slices.Contains(got.Env, "PWD=/from/the/manifest") {
+		t.Errorf("started in %q with %q, want %q and the manifest's PWD", got.Cwd, got.Env, dir)
 	}
 }
 

@@ -301,7 +301,8 @@ which Claude Code would expand, is an error, and nothing is rendered.
 chantier indexes the sessions started in the chantier directory (DEC-7).
 With `[sessions] record = true`, it adds a `SessionStart` hook to each
 harness's rendered settings that runs `chantier --dir <dir> sessions record
-<harness>`. The harness passes the hook a JSON description of the session on
+<harness>`, with `<dir>` quoted for the shell that runs it and a timeout of 10
+seconds. The harness passes the hook a JSON description of the session on
 standard input, and the command appends an entry to the index:
 
 | Harness | Hook in | Session id | Resumed with |
