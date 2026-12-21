@@ -70,6 +70,8 @@ It holds three kinds of file (DEC-2):
 │   ├── skills -> ../.agents/skills                                    native
 │   ├── settings.json             Claude Code settings and hooks       rendered
 │   ├── settings.local.json       Claude Code's own approvals          harness
+│   ├── worktrees/                Claude Code's git worktrees          harness
+│   ├── agent-memory-local/       Claude Code subagents' memory        harness
 │   ├── agents/*.md               Claude Code subagents                native
 │   └── commands/*.md             Claude Code commands                 native
 ├── .mcp.json                     Claude Code MCP servers              rendered
@@ -79,6 +81,35 @@ It holds three kinds of file (DEC-2):
 
 Every entry but `chantier.toml` and the repository is optional. A file the
 layout doesn't list is the user's, and chantier leaves it alone.
+
+The `.gitignore` that `chantier init` writes ignores the rendered files, the
+harness files above, and `.chantier-*.tmp`, the temporary files a render that
+was cut short can leave beside the ones it was writing. It ignores nothing
+else.
+
+### Creating it
+
+`chantier init` creates what is missing of the layout: the directory, the
+repository, `.gitignore`, `AGENTS.md`, `CLAUDE.md`, `.agents/skills/`, the
+`.claude/skills` symlink and `chantier.toml`. Then it renders, by the rules in
+[Rendering](#rendering), and says what to trust (see [Trust](#trust)).
+
+- It never changes what exists: anything already in an entry's place, a
+  symbolic link that leads nowhere included, stays as it is. When what is
+  there keeps the directory from working as described here (a `CLAUDE.md`
+  that doesn't import `AGENTS.md`, a `.claude/skills` that leads elsewhere, a
+  `.gitignore` that misses a rendered file), `init` says so and goes on.
+- A starter file is created whole or not at all, so an `init` that was
+  interrupted can be run again.
+- The repository is the chantier directory's own, even inside another one.
+  Without `git`, `init` stops before it creates anything, unless the directory
+  already has its `.git`.
+- When `.agents/` or `.claude/` is a symbolic link or isn't a directory,
+  `init` stops before it creates anything, as a render would. The chantier
+  directory itself may be a link to a directory.
+- `init` never forces a render. When files in the way stop it, what `init`
+  created stays, and it names the files and `chantier render --force`, and
+  fails.
 
 ### Instructions
 
@@ -352,6 +383,12 @@ Codex also asks the user to review each hook before it first runs, and again
 when the hook's definition changes. Until then it doesn't run chantier's
 session hook, and its sessions aren't indexed; `chantier init` says this too.
 
+Claude Code also asks the user to approve the servers in `.mcp.json` before
+an interactive session first uses them, apart from trusting the folder.
+`chantier init` says this as well. It gives these instructions for each
+enabled harness every time it succeeds, since it can't always tell what the
+user has already approved.
+
 ## State
 
 chantier keeps its own state outside the chantier directory, so agents
@@ -379,7 +416,7 @@ the user, since it says what they worked on.
 | Command | What it does |
 |---|---|
 | `chantier` | Opens the TUI. |
-| `chantier init` | Creates what is missing of the chantier directory: the directory, the git repository and its `.gitignore`, a starter `AGENTS.md`, `CLAUDE.md`, `.agents/skills/`, the `.claude/skills` symlink and `chantier.toml`. Then renders, and says what to trust in each harness. It never changes a file that exists, so running it again only puts back what is missing. |
+| `chantier init` | Creates what is missing of the chantier directory, as [Creating it](#creating-it) describes, then renders and says what to trust in each harness. It never changes what the user has there, so running it again only puts back what is missing and renders. |
 | `chantier render [--force]` | Writes the rendered files from `chantier.toml`, as [Rendering](#rendering) describes. |
 | `chantier doctor` | Checks the directory and says what to fix: the layout (the `CLAUDE.md` import, the skills symlink, the repository), rendered files changed by hand, `chantier` on the `PATH`, unset variables that secrets refer to, and trust. Exits non-zero when something needs fixing. |
 | `chantier sessions` | Lists the indexed sessions, newest first. |
