@@ -176,9 +176,9 @@ The harnesses chantier renders for are `enabled = [...]` in `[harnesses]`,
 beside each harness's own table (`[harnesses.codex.config]`). The spec first
 had a top-level `harnesses = [...]` as well as those tables, which TOML
 doesn't allow: a key is a list or a table. Keeping the list and renaming the
-tables to `[harness.<name>]` would have left two names that are
-easy to mix up; giving the list another name, such as `render`, would have
-split the harness settings between two places. Added 2026-12-21 in #19.
+tables to `[harness.<name>]` would have left two names that are easy to mix
+up; giving the list another name, such as `render`, would have split the
+harness settings between two places. Added 2026-12-21 in #19.
 
 *Where:* `docs/spec.md` (chantier.toml), `internal/manifest`.
 
