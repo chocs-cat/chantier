@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.0](https://github.com/chocs-cat/chantier/compare/v0.2.1...v0.3.0) (2026-12-21)
+
+
+### Features
+
+* **doctor:** say what is wrong in the chantier directory ([#28](https://github.com/chocs-cat/chantier/issues/28)) ([cc9c08d](https://github.com/chocs-cat/chantier/commit/cc9c08d190f4aaa1faca3c0d33bbd93aca03e05c))
+* **init:** create the chantier directory with chantier init ([#26](https://github.com/chocs-cat/chantier/issues/26)) ([0cd0b5b](https://github.com/chocs-cat/chantier/commit/0cd0b5bdc94e0bebfed229e867d191681732f71d))
+* **mcp:** read chantier.toml and launch its MCP servers ([#19](https://github.com/chocs-cat/chantier/issues/19)) ([9cda5a3](https://github.com/chocs-cat/chantier/commit/9cda5a3940516f41a5c45ce2bf307742109a7893))
+* **render:** render each harness's files from chantier.toml ([#21](https://github.com/chocs-cat/chantier/issues/21)) ([928ea26](https://github.com/chocs-cat/chantier/commit/928ea26cc0426e922ee3447631f84c47d9b416f0))
+* **sessions:** record sessions from a harness's session hook ([#15](https://github.com/chocs-cat/chantier/issues/15)) ([3137960](https://github.com/chocs-cat/chantier/commit/31379602c95f0dfbb20e2a0175720e6e26cfbcd3))
+
 ## [0.2.1](https://github.com/chocs-cat/chantier/compare/v0.2.0...v0.2.1) (2026-12-20)
 
 
