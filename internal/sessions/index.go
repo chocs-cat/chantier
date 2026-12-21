@@ -37,7 +37,8 @@ const lockRetry = 5 * time.Millisecond
 // Add appends the session to the index at path, creating the file when it is
 // missing. A session already there, identified by its harness and id, is left
 // as it is. The check and the append are one step across processes: Add holds
-// a lock on the file for both, and gives up when it can't get it within wait.
+// a lock on the file for both (DEC-16), and gives up when it can't get it
+// within wait.
 func Add(path string, entry Entry, wait time.Duration) (err error) {
 	line, err := json.Marshal(entry)
 	if err != nil {

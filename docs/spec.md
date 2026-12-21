@@ -203,9 +203,9 @@ model_reasoning_effort = "high"
 
 - `spec` is required. A chantier that doesn't know the version refuses to
   render rather than guess.
-- `enabled` in `[harnesses]` defaults to every harness chantier supports. The
-  manifest `chantier init` writes names them all, whichever are installed
-  (DEC-14). Here, in a server's `only` and in the name of a
+- `enabled` in `[harnesses]` lists the harnesses to render for (DEC-15), and
+  defaults to every harness chantier supports. The manifest `chantier init`
+  writes names them all, whichever are installed (DEC-14). Here, in a server's `only` and in the name of a
   `[harnesses.<name>]` table, a name chantier doesn't know is an error. An
   empty list means no harness.
 - A server's name has only letters, digits, hyphens and underscores, which
@@ -297,7 +297,7 @@ standard input, and the command appends an entry to the index:
   mark subagents, so theirs are indexed).
 - Whatever adds an entry holds an exclusive `flock` on the index while it
   checks for the session and appends, so sessions starting at once are each
-  indexed once. The lock is on the index file itself, so nothing may replace
+  indexed once (DEC-16). The lock is on the index file itself, so nothing may replace
   that file, by renaming another over it for example: a writer waiting for
   the lock would add its entry to the old one. An entry starts on a line of
   its own, even after a line that was cut short. A line that isn't a complete

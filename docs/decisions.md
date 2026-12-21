@@ -169,3 +169,30 @@ later works at once. Listing only the installed ones avoided unused files but
 could miss a harness installed only as a desktop app.
 
 *Where:* `docs/spec.md` (chantier.toml).
+
+## DEC-15: `chantier.toml` lists the harnesses in `[harnesses]` as `enabled` (2026-12)
+
+The harnesses chantier renders for are `enabled = [...]` in `[harnesses]`,
+beside each harness's own table (`[harnesses.codex.config]`). The spec first
+had a top-level `harnesses = [...]` as well as those tables, which TOML
+doesn't allow: a key is a list or a table. Keeping the list and renaming the
+tables to `[harness.<name>]` would have left two names that are
+easy to mix up; giving the list another name, such as `render`, would have
+split the harness settings between two places. Added 2026-12-21 in #19.
+
+*Where:* `docs/spec.md` (chantier.toml), `internal/manifest`.
+
+## DEC-16: The session index is locked with `flock` on the index itself (2026-12)
+
+Whatever adds a session holds an exclusive `flock` on `sessions.jsonl` while
+it checks for the session and appends it, so sessions starting at once are
+each indexed once. A separate lock file would have let the index be replaced
+by a rename, but adds a second file to the contract, and nothing rewrites the
+index. A lock marked by a file's existence goes stale when its holder dies;
+the system releases a `flock`. Appending without a lock would have left every
+reader to drop duplicates, and made starting a new line after one cut short a
+race. The cost: nothing may replace the index file, and a session hook that
+can't get the lock in time logs the problem and leaves the session out. In
+use since #15; added 2026-12-21 in #19.
+
+*Where:* `docs/spec.md` (Sessions), `internal/sessions`.

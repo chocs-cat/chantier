@@ -165,6 +165,8 @@ func checkSpec(root table) error {
 	return nil
 }
 
+// parseHarnesses reads [harnesses]: the enabled list, beside a table for each
+// harness (DEC-15).
 func (m *Manifest) parseHarnesses(root table) error {
 	harnesses, err := root.table("harnesses")
 	if err != nil {
