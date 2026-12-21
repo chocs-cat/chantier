@@ -28,7 +28,11 @@ The chantier directory is `~/.chantier`, in the user's home directory. The
 and an unset or empty `CHANTIER_HOME` means `~/.chantier`. A relative path is
 an error (DEC-6). Every chantier tool honors it, and the `--dir <path>` option of the
 `chantier` command overrides it; a relative `--dir` is taken from the current
-directory.
+directory. When `--dir` leads to the same directory as an absolute
+`CHANTIER_HOME`, or else as `~/.chantier`, chantier uses that path instead of
+the one given. So when `~/.chantier` is a symbolic link, `chantier --dir .` run
+from the directory it leads to finds the same render record, and renders the
+same commands, as `chantier` alone.
 
 A user starts a session there (`cd ~/.chantier && claude`, or the harness's
 own way of opening a folder), and the harness loads it like any project.
