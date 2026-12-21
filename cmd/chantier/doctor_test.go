@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -189,8 +190,14 @@ func TestDoctorNamesWhatIsBroken(t *testing.T) {
 		}, what: path(".codex/config.toml"), says: "move the others away", byHand: gone(".codex/config.toml")},
 
 		{name: "no chantier on the PATH", change: func(t *testing.T, _ string) {
-			_, rest, _ := strings.Cut(os.Getenv("PATH"), string(os.PathListSeparator))
-			t.Setenv("PATH", rest)
+			// Only git: the machine may have a chantier of its own.
+			git, err := exec.LookPath("git")
+			if err != nil {
+				t.Fatal(err)
+			}
+			bin := t.TempDir()
+			symlink(t, git, filepath.Join(bin, "git"))
+			t.Setenv("PATH", bin)
 		}, what: func(string) string { return "PATH of this shell" }, says: filepath.Dir(os.Args[0]), byHand: func(t *testing.T, _ string) {
 			bin := t.TempDir()
 			symlink(t, os.Args[0], filepath.Join(bin, "chantier"))
