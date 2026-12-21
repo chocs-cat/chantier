@@ -26,8 +26,9 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           # Paths nothing in the check command or the build reads, as an
           # extended regex: a pull request that touches only these skips
-          # `check`. Never list this workflow; a change to it must run.
-          SKIP: '^(docs/|AGENTS\.md$|CLAUDE\.md$|README\.md$|LICENSE$|CHANGELOG\.md$|\.agents/|\.claude/|\.github/dependabot\.yml$|\.github/workflows/(release|pr-title)\.yml$|release-please-config\.json$|\.release-please-manifest\.json$)'
+          # `check`. Never list this workflow; a change to it must run. Nor
+          # docs/spec.md: a test reads the example in it.
+          SKIP: '^(docs/decisions\.md$|docs/[^/]*\.svg$|AGENTS\.md$|CLAUDE\.md$|README\.md$|LICENSE$|CHANGELOG\.md$|\.agents/|\.claude/|\.github/dependabot\.yml$|\.github/workflows/(release|pr-title)\.yml$|release-please-config\.json$|\.release-please-manifest\.json$)'
         run: |
           if [ -z "$PR" ]; then
             echo code=true >> "$GITHUB_OUTPUT"

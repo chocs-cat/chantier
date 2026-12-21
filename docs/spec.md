@@ -171,8 +171,9 @@ The manifest. Only chantier reads it.
 # The spec version this directory follows.
 spec = 1
 
+[harnesses]
 # The harnesses chantier renders files for: claude-code, codex, antigravity.
-harnesses = ["claude-code", "codex", "antigravity"]
+enabled = ["claude-code", "codex", "antigravity"]
 
 [sessions]
 # Index the sessions started here (the default).
@@ -188,7 +189,7 @@ env = { GITHUB_TOOLSETS = "repos,issues", GITHUB_PERSONAL_ACCESS_TOKEN = { env =
 [mcp.servers.figma]
 url = "https://mcp.figma.com/mcp"
 bearer = { env = "FIGMA_TOKEN" }
-# Only for these harnesses; every harness in `harnesses` when left out.
+# Only for these harnesses; every enabled harness when left out.
 only = ["claude-code", "codex"]
 
 # Copied into .claude/settings.json.
@@ -202,10 +203,11 @@ model_reasoning_effort = "high"
 
 - `spec` is required. A chantier that doesn't know the version refuses to
   render rather than guess.
-- `harnesses` defaults to every harness chantier supports. The manifest
-  `chantier init` writes names them all, whichever are installed (DEC-14).
-  Here and in a server's `only`, a name chantier doesn't know is an error,
-  and an empty list means no harness.
+- `enabled` in `[harnesses]` defaults to every harness chantier supports. The
+  manifest `chantier init` writes names them all, whichever are installed
+  (DEC-14). Here, in a server's `only` and in the name of a
+  `[harnesses.<name>]` table, a name chantier doesn't know is an error. An
+  empty list means no harness.
 - A server's name has only letters, digits, hyphens and underscores, which
   every harness accepts.
 - A server has `command` (with optional `args`, `env` and `cwd`) or `url`
@@ -231,7 +233,7 @@ model_reasoning_effort = "high"
 ## Rendering
 
 chantier renders on `chantier render` and at the end of `chantier init`. For
-each harness in `harnesses` it writes that harness's rendered files from the
+each enabled harness it writes that harness's rendered files from the
 manifest, and records each file it wrote, with a hash of what it wrote, in
 the [state directory](#state).
 

@@ -8,20 +8,15 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-)
 
-// The harnesses chantier supports, by their names in chantier.toml.
-const (
-	ClaudeCode  = "claude-code"
-	Codex       = "codex"
-	Antigravity = "antigravity"
+	"github.com/chocs-cat/chantier/internal/harness"
 )
 
 // FromHook reads what the harness hands its SessionStart hook and returns the
 // session it describes, without its Dir and Started, and whether the session
 // belongs in the index: a resumed or compacted session doesn't, and neither
 // does a subagent's.
-func FromHook(harness string, input io.Reader) (entry Entry, index bool, err error) {
+func FromHook(name string, input io.Reader) (entry Entry, index bool, err error) {
 	// The fields of every harness; none uses a name for something else.
 	var hook struct {
 		// Claude Code and Codex.
@@ -43,19 +38,19 @@ func FromHook(harness string, input io.Reader) (entry Entry, index bool, err err
 		return Entry{}, false, fmt.Errorf("read the hook input: %w", err)
 	}
 
-	entry = Entry{Harness: harness, ID: hook.SessionID, Transcript: absolute(hook.TranscriptPath)}
+	entry = Entry{Harness: name, ID: hook.SessionID, Transcript: absolute(hook.TranscriptPath)}
 	index = hook.Source != "resume" && hook.Source != "compact"
-	switch harness {
-	case ClaudeCode:
+	switch name {
+	case harness.ClaudeCode:
 		entry.Title = hook.SessionTitle
 		index = index && hook.AgentID == ""
-	case Codex:
-	case Antigravity:
+	case harness.Codex:
+	case harness.Antigravity:
 		entry.ID = hook.ConversationID
 		entry.Transcript = absolute(hook.TranscriptPathAG)
 		index = hook.RootConversationID == "" || hook.RootConversationID == hook.ConversationID
 	default:
-		return Entry{}, false, fmt.Errorf("unknown harness %q", harness)
+		return Entry{}, false, fmt.Errorf("unknown harness %q", name)
 	}
 	if entry.ID == "" {
 		return Entry{}, false, errors.New("the hook input has no session id")
