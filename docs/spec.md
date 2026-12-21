@@ -270,6 +270,11 @@ standard input, and the command appends an entry to the index:
   recorded. A session forked from another is a new one. Subagent sessions
   aren't indexed (Antigravity: a `conversationId` other than its
   `rootConversationId`).
+- Whatever adds an entry holds an exclusive `flock` on the index while it
+  checks for the session and appends, so sessions starting at once are each
+  indexed once. An entry starts on a line of its own, even after a line that
+  was cut short. A line that isn't a complete JSON object is skipped, and
+  left as it is.
 - `sessions record` prints nothing (Claude Code adds a `SessionStart`
   hook's output to the session's context), never fails the session, and
   returns quickly. A problem goes to chantier's log in the state directory.
