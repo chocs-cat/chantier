@@ -36,12 +36,11 @@ func printSessions(dirFlag string, all, asJSON bool, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	// Not state.Dir, which creates the directory: listing changes nothing.
-	stateDir, err := state.Path()
+	index, err := indexPath()
 	if err != nil {
 		return err
 	}
-	listed, hidden, err := sessions.List(filepath.Join(stateDir, sessions.IndexName), dir, all)
+	listed, hidden, err := sessions.List(index, dir, all)
 	if err != nil {
 		return err
 	}
@@ -58,12 +57,39 @@ func printSessions(dirFlag string, all, asJSON bool, stdout io.Writer) error {
 	return err
 }
 
+// indexPath returns the session index's path, for a command that only reads it:
+// unlike state.Dir, it doesn't create the state directory.
+func indexPath() (string, error) {
+	stateDir, err := state.Path()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(stateDir, sessions.IndexName), nil
+}
+
 // maxText is how many characters of a title or message the table shows.
 const maxText = 80
 
 // sessionTable is the list for people: a line for each session, then what was
 // left out.
 func sessionTable(dir string, listed []sessions.Session, hidden int) string {
+	var b strings.Builder
+	b.WriteString(sessionLines(listed))
+	if len(listed) == 0 {
+		fmt.Fprintf(&b, "no sessions to list in %s\n", dir)
+	}
+	if hidden > 0 {
+		count := "1 session is"
+		if hidden > 1 {
+			count = fmt.Sprintf("%d sessions are", hidden)
+		}
+		fmt.Fprintf(&b, "%s gone, with the transcript deleted: `%s` includes them\n", count, home.Command(dir, "sessions --all"))
+	}
+	return b.String()
+}
+
+// sessionLines describes each session on a line, safe to print in a terminal.
+func sessionLines(listed []sessions.Session) string {
 	var b strings.Builder
 	table := tabwriter.NewWriter(&b, 0, 0, 2, ' ', 0)
 	for _, s := range listed {
@@ -79,16 +105,5 @@ func sessionTable(dir string, listed []sessions.Session, hidden int) string {
 			s.Started.Local().Format("2006-01-02 15:04"), sessions.OneLine(s.Harness), sessions.OneLine(s.ID), text)
 	}
 	_ = table.Flush()
-
-	if len(listed) == 0 {
-		fmt.Fprintf(&b, "no sessions to list in %s\n", dir)
-	}
-	if hidden > 0 {
-		count := "1 session is"
-		if hidden > 1 {
-			count = fmt.Sprintf("%d sessions are", hidden)
-		}
-		fmt.Fprintf(&b, "%s gone, with the transcript deleted: `%s` includes them\n", count, home.Command(dir, "sessions --all"))
-	}
 	return b.String()
 }
