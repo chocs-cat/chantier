@@ -45,7 +45,7 @@ func TestRunUnknownFlag(t *testing.T) {
 }
 
 func TestRunUnknownCommand(t *testing.T) {
-	for _, args := range [][]string{{"nope"}, {"sessions"}, {"sessions", "nope"}, {"mcp"}, {"mcp", "nope"}} {
+	for _, args := range [][]string{{"nope"}, {"sessions", "nope"}, {"mcp"}, {"mcp", "nope"}} {
 		var stdout, stderr bytes.Buffer
 		if code := run(args, strings.NewReader(""), &stdout, &stderr); code != 2 {
 			t.Errorf("run(%q) = %d, want 2", args, code)

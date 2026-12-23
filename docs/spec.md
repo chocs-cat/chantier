@@ -397,9 +397,11 @@ recorded.
   there any more. The list leaves those out and says how many; `--all`
   includes them, marked as gone (DEC-29). A session whose entry has no
   transcript, or whose transcript can't be checked, isn't gone.
-- A session is shown with its title: the latest one in its transcript, or else
-  the one in the index. Without either, it is shown with the start of the
-  user's first message, leaving out text that the harness added (DEC-27).
+- A session is shown with its title: the one in its transcript, or else the one
+  in the index. In a transcript with several, the latest name the user gave the
+  session wins, and then the latest title the harness gave it (DEC-31). Without
+  any, the session is shown with the start of the user's first message, leaving
+  out text that the harness added (DEC-27).
 - Harnesses don't document their transcripts and may change them. When chantier
   can't read one, or doesn't know its format, the session is still listed, with
   what the index says, and the command doesn't fail.

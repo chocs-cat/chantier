@@ -9,8 +9,8 @@ session's instructions, tools and history to the directory it starts in;
 chantier gives the sessions with no obvious place to start a directory of
 their own, configured with the instructions, skills, plugins and MCP servers
 they should have. It is a short [spec](docs/spec.md), a command that sets the
-directory up and checks it, and in time a TUI to configure it and an agent
-plugin that follows the spec.
+directory up, checks it and lists its sessions, and in time a TUI to configure
+it and an agent plugin that follows the spec.
 
 ## Install
 
@@ -147,6 +147,25 @@ note: chantier can't tell whether you approved the servers in .mcp.json in Claud
 A problem needs fixing, and makes the command exit with status 1. A note is
 something chantier can't tell, or that needs no fixing. `chantier doctor`
 changes nothing itself, and never prints a variable's value.
+
+### Find a session
+
+`chantier sessions` lists the sessions you started in the directory, in any
+harness, newest first. Each is shown with its title, or with the start of your
+first message when it has none:
+
+```console
+$ chantier sessions
+2026-12-21 10:04  claude-code  6f0c2a4e-3b1d-4c57-9a68-0d2f7be51c93  Compare the two billing services
+2026-12-20 16:31  codex        019b3c5d-7e21-7f40-8a96-5c1e0f2d7b34  which of my repos still use Go 1.24?
+2 sessions are gone, with the transcript deleted: `chantier sessions --all` includes them
+```
+
+Harnesses delete old transcripts, and those sessions are left out unless you
+pass `--all`, which marks them `(gone)`. `--json` prints the list for scripts,
+with the fields the [spec](docs/spec.md#listing-sessions) describes. Titles and
+messages come from Claude Code's and Codex's own files; for Antigravity, whose
+format isn't documented, only the time and the id are shown.
 
 `chantier --version` prints the version, such as `chantier 0.2.0`.
 
