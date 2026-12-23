@@ -12,6 +12,9 @@ var escapes = regexp.MustCompile(`(?:\x1b\[|\x{9b})[0-?]*[ -/]*[@-~]` + // contr
 	`|(?:\x1b[\]PX^_]|[\x{90}\x{98}\x{9d}-\x{9f}])[^\x07\x1b\x{9c}]*(?:\x07|\x1b\\|\x{9c})?` + // strings: titles, links
 	`|\x1b[ -/]*[0-~]`)
 
+// pastedTags matches the tags Claude Code puts around text the user pasted.
+var pastedTags = regexp.MustCompile(`</?pasted_content[^<>]*>`)
+
 // OneLine returns s as one line that is safe to print in a terminal: without
 // escape sequences, control characters or those that reorder text, and with
 // each run of white space as one space.

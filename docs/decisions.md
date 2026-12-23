@@ -371,3 +371,14 @@ meaning. Waiting until something needed it would have kept the fields free to
 change, but left scripts to parse a layout meant for people.
 
 *Where:* `docs/spec.md` (Listing sessions).
+
+## DEC-31: A session's name from the user wins over a later automatic title (2026-12)
+
+Claude Code keeps the name a user gives a session (`/rename`) and the titles it
+makes up itself as separate records in the transcript, and can write an
+automatic one again after the user's. `chantier sessions` shows the user's
+latest name, and the latest automatic title only when there is none. Showing
+whichever came last, as the spec first said, was simpler, but would have hidden
+names that users chose. Added 2026-12-23 in #45.
+
+*Where:* `docs/spec.md` (Listing sessions), `internal/sessions`.

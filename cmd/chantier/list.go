@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -66,10 +67,7 @@ func sessionTable(dir string, listed []sessions.Session, hidden int) string {
 	var b strings.Builder
 	table := tabwriter.NewWriter(&b, 0, 0, 2, ' ', 0)
 	for _, s := range listed {
-		text := sessions.OneLine(s.Title)
-		if text == "" {
-			text = "(no title)"
-		}
+		text := cmp.Or(s.Title, s.Prompt, "(no title)")
 		if runes := []rune(text); len(runes) > maxText {
 			text = strings.TrimSpace(string(runes[:maxText-1])) + "…"
 		}

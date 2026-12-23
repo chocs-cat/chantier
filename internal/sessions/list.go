@@ -8,7 +8,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
+	"sync"
 )
 
 // compressedSuffix is what Codex adds to a transcript's path when it
@@ -21,6 +23,8 @@ type Session struct {
 	Entry
 	// Gone says that the session's transcript no longer exists.
 	Gone bool `json:"gone"`
+	// Prompt is the start of the user's first message, only without a Title.
+	Prompt string `json:"prompt,omitempty"`
 }
 
 // List returns the sessions of the chantier directory dir in the index at
@@ -51,7 +55,27 @@ func List(path, dir string, all bool) (listed []Session, hidden int, err error) 
 	// indexed last comes first.
 	slices.Reverse(listed)
 	slices.SortStableFunc(listed, func(a, b Session) int { return b.Started.Compare(a.Started) })
+	describeAll(listed)
 	return listed, hidden, nil
+}
+
+// describeAll gives each session its title or prompt, reading several
+// transcripts at once since some are long.
+func describeAll(listed []Session) {
+	var readers sync.WaitGroup
+	next := make(chan *Session)
+	for range min(runtime.GOMAXPROCS(0), len(listed)) {
+		readers.Go(func() {
+			for session := range next {
+				session.describe()
+			}
+		})
+	}
+	for i := range listed {
+		next <- &listed[i]
+	}
+	close(next)
+	readers.Wait()
 }
 
 // sameDir returns a function that reports whether a path is dir's or leads to
