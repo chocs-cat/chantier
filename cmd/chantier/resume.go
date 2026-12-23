@@ -5,8 +5,10 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 
+	"github.com/chocs-cat/chantier/internal/harness"
 	"github.com/chocs-cat/chantier/internal/home"
 	"github.com/chocs-cat/chantier/internal/sessions"
 )
@@ -33,6 +35,9 @@ func resumeSession(dirFlag string, args []string, stderr io.Writer) int {
 	return 0
 }
 
+// resume hands the terminal over to the session's harness, which replaces the
+// chantier process: it gets the terminal's signals, and its exit status is the
+// command's. It returns only when the harness could not be started.
 func resume(dirFlag, id string) error {
 	dir, err := home.Dir(dirFlag)
 	if err != nil {
@@ -42,7 +47,28 @@ func resume(dirFlag, id string) error {
 	if err != nil {
 		return err
 	}
-	return fmt.Errorf("can't resume the %s session %s yet", sessions.OneLine(session.Harness), sessions.OneLine(session.ID))
+	name, shownID := sessions.OneLine(session.Harness), sessions.OneLine(session.ID)
+	command, ok := harness.ResumeCommand(session.Harness, session.ID)
+	if !ok {
+		return fmt.Errorf("session %s belongs to %q, a harness this version of chantier doesn't know", shownID, name)
+	}
+	if err := takeOver(dir, command); err != nil {
+		return fmt.Errorf("resume the %s session %s: %w", name, shownID, err)
+	}
+	return nil
+}
+
+// takeOver replaces this process with the command, run in dir.
+func takeOver(dir string, command []string) error {
+	if err := os.Chdir(dir); err != nil {
+		return err
+	}
+	// A program may take its directory from PWD, which otherwise still names
+	// the one chantier was started from.
+	if err := os.Setenv("PWD", dir); err != nil {
+		return err
+	}
+	return replaceProcess(command)
 }
 
 // findSession returns the one session of the directory that id means, or an

@@ -21,9 +21,10 @@ import (
 	"github.com/chocs-cat/chantier/internal/manifest"
 )
 
-// The launcher replaces its own process, so these tests run it in a real one:
-// the test binary, which acts as chantier when asChantier is set, and as an
-// MCP server when its first argument is helperArg.
+// The launcher and `sessions resume` replace their own process, so their tests
+// run them in a real one: the test binary, which acts as chantier when
+// asChantier is set, as an MCP server when its first argument is helperArg, and
+// as a harness when it is called by the name of a harness's command.
 const (
 	asChantier = "CHANTIER_TEST_AS_CHANTIER"
 	helperArg  = "test-helper-server"
@@ -33,7 +34,9 @@ const (
 func TestMain(m *testing.M) {
 	switch {
 	case len(os.Args) > 1 && os.Args[1] == helperArg:
-		helperServer()
+		helper(os.Args[2:])
+	case slices.Contains(harnessCommands, filepath.Base(os.Args[0])):
+		helper(os.Args[1:])
 	case os.Getenv(asChantier) != "":
 		main()
 	default:
@@ -41,21 +44,25 @@ func TestMain(m *testing.M) {
 	}
 }
 
-// started is the first line the helper server prints.
+// harnessCommands are the commands the tests of `sessions resume` stand in for.
+var harnessCommands = []string{"claude", "codex", "agy"}
+
+// started is the first line the helper prints.
 type started struct {
-	Args []string
-	Env  []string
-	Cwd  string
+	Command string
+	Args    []string
+	Env     []string
+	Cwd     string
 }
 
-// helperServer says how it was started, copies its input to its output until
-// the input ends, and exits with helperExit.
-func helperServer() {
+// helper says how it was started, copies its input to its output until the
+// input ends, and exits with helperExit.
+func helper(args []string) {
 	cwd, err := os.Getwd()
 	if err != nil {
 		panic(err)
 	}
-	if err := json.NewEncoder(os.Stdout).Encode(started{os.Args[2:], os.Environ(), cwd}); err != nil {
+	if err := json.NewEncoder(os.Stdout).Encode(started{filepath.Base(os.Args[0]), args, os.Environ(), cwd}); err != nil {
 		panic(err)
 	}
 	fmt.Fprintln(os.Stderr, "helper log")

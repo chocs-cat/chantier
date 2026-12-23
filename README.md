@@ -9,8 +9,8 @@ session's instructions, tools and history to the directory it starts in;
 chantier gives the sessions with no obvious place to start a directory of
 their own, configured with the instructions, skills, plugins and MCP servers
 they should have. It is a short [spec](docs/spec.md), a command that sets the
-directory up, checks it and lists its sessions, and in time a TUI to configure
-it and an agent plugin that follows the spec.
+directory up, checks it, and lists and resumes its sessions, and in time a TUI
+to configure it and an agent plugin that follows the spec.
 
 ## Install
 
@@ -148,7 +148,7 @@ A problem needs fixing, and makes the command exit with status 1. A note is
 something chantier can't tell, or that needs no fixing. `chantier doctor`
 changes nothing itself, and never prints a variable's value.
 
-### Find a session
+### Find a session and resume it
 
 `chantier sessions` lists the sessions you started in the directory, in any
 harness, newest first. Each is shown with its title, or with the start of your
@@ -166,6 +166,16 @@ pass `--all`, which marks them `(gone)`. `--json` prints the list for scripts,
 with the fields the [spec](docs/spec.md#listing-sessions) describes. Titles and
 messages come from Claude Code's and Codex's own files; for Antigravity, whose
 format isn't documented, only the time and the id are shown.
+
+`chantier sessions resume` reopens one of them in the harness it belongs to,
+from whatever directory you are in. Give it the id, or enough of its start to
+match only one session:
+
+```bash
+chantier sessions resume 6f0c
+```
+
+When several sessions match, it lists them and starts nothing.
 
 `chantier --version` prints the version, such as `chantier 0.2.0`.
 

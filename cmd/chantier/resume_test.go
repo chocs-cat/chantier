@@ -1,8 +1,13 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
+	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -112,4 +117,92 @@ func TestResumeFailures(t *testing.T) {
 	}
 	_, stderr = list(t, 1, "sessions", "resume", "s")
 	contains(t, "with an unreadable index, the error", stderr, index)
+}
+
+// onPath makes PATH a directory that holds only stand-ins for the commands, so
+// that no test reaches a real harness.
+func onPath(t *testing.T, commands ...string) {
+	t.Helper()
+	bin := t.TempDir()
+	for _, command := range commands {
+		symlink(t, os.Args[0], filepath.Join(bin, command))
+	}
+	t.Setenv("PATH", bin)
+}
+
+func TestResumeRunsTheHarness(t *testing.T) {
+	dir, index := listHome(t)
+	dir, err := filepath.EvalSymlinks(dir) // as the helper reports it
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", filepath.Dir(dir))
+	onPath(t, harnessCommands...)
+	put(t, index, indexLine(t, dir, "claude-1", nil)+
+		indexLine(t, dir, "codex-1", map[string]string{"harness": "codex"})+
+		indexLine(t, dir, "agy-1", map[string]string{"harness": "antigravity"})+
+		indexLine(t, dir, "gone-1", map[string]string{"transcript": "/deleted/gone.jsonl"}))
+
+	tests := []struct {
+		id      string
+		command string
+		args    []string
+	}{
+		{"claude-1", "claude", []string{"--resume", "claude-1"}},
+		{"cl", "claude", []string{"--resume", "claude-1"}},
+		{"cod", "codex", []string{"resume", "codex-1"}},
+		{"a", "agy", []string{"-r", "agy-1"}},
+		{"gone", "claude", []string{"--resume", "gone-1"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.id, func(t *testing.T) {
+			cmd := chantier(t, []string{"PWD=/stale"}, "sessions", "resume", tt.id)
+			cmd.Dir = t.TempDir()
+			cmd.Stdin = strings.NewReader("typed\n")
+			var stdout, stderr bytes.Buffer
+			cmd.Stdout, cmd.Stderr = &stdout, &stderr
+			var exit *exec.ExitError
+			if err := cmd.Run(); !errors.As(err, &exit) || exit.ExitCode() != helperExit {
+				t.Fatalf("Run() = %v, want the harness's exit status, %d; stderr is %q", err, helperExit, stderr.String())
+			}
+			// The first line being the helper's says that chantier printed
+			// nothing before it.
+			first, rest, _ := strings.Cut(stdout.String(), "\n")
+			var got started
+			if err := json.Unmarshal([]byte(first), &got); err != nil {
+				t.Fatalf("the output starts with %q: %v", first, err)
+			}
+			if rest != "typed\n" || stderr.String() != "helper log\n" {
+				t.Errorf("the harness's output is %q and %q, want its input and its log", rest, stderr.String())
+			}
+			if got.Command != tt.command || !slices.Equal(got.Args, tt.args) {
+				t.Errorf("ran %s %q, want %s %q", got.Command, got.Args, tt.command, tt.args)
+			}
+			if got.Cwd != dir || !slices.Contains(got.Env, "PWD="+dir) {
+				t.Errorf("ran in %q with %q, want %q and PWD the same", got.Cwd, got.Env, dir)
+			}
+		})
+	}
+}
+
+func TestResumeCannotRunTheHarness(t *testing.T) {
+	dir, index := listHome(t)
+	onPath(t, "claude", "agy")
+	put(t, index, indexLine(t, dir, "no-command", map[string]string{"harness": "codex"})+
+		indexLine(t, dir, "unknown", map[string]string{"harness": "new\x1b[2Jharness"}))
+
+	for id, want := range map[string]string{"no-command": `"codex"`, "unknown": `"newharness"`} {
+		// In a process of its own: a failure to fail would replace this one.
+		cmd := chantier(t, nil, "sessions", "resume", id)
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &stdout, &stderr
+		var exit *exec.ExitError
+		if err := cmd.Run(); !errors.As(err, &exit) || exit.ExitCode() != 1 {
+			t.Errorf("%s: Run() = %v, want exit status 1", id, err)
+		}
+		if stdout.Len() != 0 {
+			t.Errorf("%s: printed %q on standard output, want nothing", id, stdout.String())
+		}
+		contains(t, "the error", stderr.String(), id, want)
+	}
 }
