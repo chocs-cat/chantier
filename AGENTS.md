@@ -187,6 +187,5 @@ the code site and in the doc that carries the rule.
 - **Review extras:** none.
 - **Environment:** none.
 - **Repository settings:** relay needs squash merges and force-push blocked
-  on `chunk/**` (GitHub does not enforce it here: a private repository on a
-  free plan). Keep them when changing the repository's settings. Never
-  force-push a chunk branch, whether or not GitHub enforces it.
+  on `chunk/**`, which a ruleset enforces. Keep them when changing the
+  repository's settings.
