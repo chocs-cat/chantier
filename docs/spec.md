@@ -390,10 +390,13 @@ use, newest first (DEC-28): those whose `dir` is its path, or leads to the same
 directory. It changes nothing, and doesn't wait for a session that is being
 recorded.
 
-- A session is **gone** when its entry has a transcript and no file is there
-  any more. The list leaves those out and says how many; `--all` includes them,
-  marked as gone (DEC-29). A session whose entry has no transcript, or whose
-  transcript can't be checked, isn't gone.
+- Codex compresses the transcripts of older sessions with Zstandard, replacing
+  each with one at the same path plus `.zst`. chantier reads that file when the
+  one the index names isn't there.
+- A session is **gone** when its entry has a transcript and neither file is
+  there any more. The list leaves those out and says how many; `--all`
+  includes them, marked as gone (DEC-29). A session whose entry has no
+  transcript, or whose transcript can't be checked, isn't gone.
 - A session is shown with its title: the latest one in its transcript, or else
   the one in the index. Without either, it is shown with the start of the
   user's first message, leaving out text that the harness added (DEC-27).
@@ -411,7 +414,7 @@ objects, `[]` when there are none, and nothing else on standard output
 |---|---|
 | `harness`, `id`, `dir`, `started` | As in the index. |
 | `gone` | `true` or `false`; `true` only appears with `--all`. |
-| `transcript` | As in the index; left out when the index has none. |
+| `transcript` | As in the index, even when only the compressed file is there; left out when the index has none. |
 | `title` | The session's title; left out when it has none. |
 | `prompt` | The start of the user's first message, only for a session without a `title`; left out when chantier can't tell it. |
 
