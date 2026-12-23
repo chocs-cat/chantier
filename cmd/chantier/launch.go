@@ -66,11 +66,17 @@ func start(server manifest.Server) error {
 			return fmt.Errorf("set %s: %w", name, err)
 		}
 	}
-	path, err := exec.LookPath(server.Command)
+	return replaceProcess(append([]string{server.Command}, server.Args...))
+}
+
+// replaceProcess runs the command, looked up on the PATH, in place of this
+// process. It returns only when that failed.
+func replaceProcess(command []string) error {
+	path, err := exec.LookPath(command[0])
 	if err != nil {
 		return err
 	}
-	if err := syscall.Exec(path, append([]string{server.Command}, server.Args...), os.Environ()); err != nil {
+	if err := syscall.Exec(path, command, os.Environ()); err != nil {
 		return fmt.Errorf("run %s: %w", path, err)
 	}
 	return nil
