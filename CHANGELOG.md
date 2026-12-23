@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0](https://github.com/chocs-cat/chantier/compare/v0.3.0...v0.4.0) (2026-12-23)
+
+
+### Features
+
+* **sessions:** list the directory's sessions ([#45](https://github.com/chocs-cat/chantier/issues/45)) ([e1d17ef](https://github.com/chocs-cat/chantier/commit/e1d17efe4e66004328c0a280ea750f00a0812c1e))
+* **sessions:** resume a session by its id ([#48](https://github.com/chocs-cat/chantier/issues/48)) ([3ca5ce0](https://github.com/chocs-cat/chantier/commit/3ca5ce09da97c0a33348107cdd2da72136bc46ec)), refs [#38](https://github.com/chocs-cat/chantier/issues/38)
+
 ## [0.3.0](https://github.com/chocs-cat/chantier/compare/v0.2.1...v0.3.0) (2026-12-21)
 
 
