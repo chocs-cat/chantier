@@ -29,7 +29,8 @@ later an agent plugin that follows the spec. README.md covers usage.
   `[repokit.ci]` in `.agents/repokit.toml`, and keep it small: a job needs a
   reason there.
 - Keep README.md and `docs/spec.md` in step with any behavior change, in the
-  same pull request.
+  same pull request. To write, check or update README.md, use repokit's readme
+  skill (`repokit:readme`).
 
 ## Conventions
 

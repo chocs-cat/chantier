@@ -16,6 +16,7 @@ jobs:
     name: changes
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       pull-requests: read
     outputs:
       code: ${{ steps.filter.outputs.code }}
@@ -24,19 +25,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
           # Paths nothing in the check command or the build reads, as an
-          # extended regex: a pull request that touches only these skips
-          # `check`. Never list this workflow; a change to it must run. Nor
+          # extended regex: a pull request or push that touches only these
+          # skips `check`. Never list this workflow; a change to it must run. Nor
           # docs/spec.md: a test reads the example in it.
-          SKIP: '^(docs/decisions\.md$|docs/[^/]*\.svg$|AGENTS\.md$|CLAUDE\.md$|README\.md$|LICENSE$|CHANGELOG\.md$|\.agents/|\.claude/|\.github/dependabot\.yml$|\.github/workflows/(release|pr-title)\.yml$|release-please-config\.json$|\.release-please-manifest\.json$)'
+          SKIP: '^(docs/decisions\.md$|docs/[^/]*\.svg$|[^/]+\.md$|LICENSE$|\.agents/|\.claude/|\.github/dependabot\.yml$|\.github/workflows/(release|pr-title)\.yml$|release-please-config\.json$|\.release-please-manifest\.json$)'
         run: |
-          if [ -z "$PR" ]; then
-            echo code=true >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
           # Both sides of a rename count, so moving code into docs/ still runs.
-          files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate \
-            --jq '.[] | .filename, (.previous_filename // empty)')
+          if [ -n "$PR" ]; then
+            files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate \
+              --jq '.[] | .filename, (.previous_filename // empty)')
+          else
+            # An empty list runs `check`: a new branch, a force push, a manual
+            # run, or a push too big to list in full (the API stops at 300).
+            files=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$GITHUB_SHA" \
+              --jq 'select(.status == "ahead" and (.files | length) < 300)
+                | .files[] | .filename, (.previous_filename // empty)') || files=
+          fi
           if grep -qvE "$SKIP" <<<"$files"; then
             echo code=true >> "$GITHUB_OUTPUT"
           else
@@ -82,7 +88,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # Passes only if every job in `needs` but `changes` succeeded, or was
-      # skipped on a pull request `changes` found docs-only. jq judges all
+      # skipped because `changes` found the change docs-only. jq judges all
       # the results in one expression and `-e` turns false into exit 1, so a
       # job added to `needs` is covered with no other edit. Don't rewrite it
       # as a shell loop of `test … || …`: under `bash -e` only the last

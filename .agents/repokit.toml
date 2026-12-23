@@ -6,7 +6,7 @@ source = "https://github.com/johnfoland/repokit"
 
 # The highest entry in repokit's MIGRATIONS.md this repo has been reviewed
 # against.
-level = 7
+level = 9
 
 # Entries (by number) at or below `level` the owner put off. Later runs offer
 # them again.
@@ -19,7 +19,7 @@ deferred = []
 [repokit]
 # Optional pieces and settings the repo has, from: check, ci, dependabot,
 # release-please, hand-cut, roadmap, protection.
-pieces = ["check", "ci", "dependabot", "release-please", "roadmap"]
+pieces = ["check", "ci", "dependabot", "release-please", "roadmap", "protection"]
 
 # Pieces (by name) the owner turned down, with the reason.
 [repokit.declined]
