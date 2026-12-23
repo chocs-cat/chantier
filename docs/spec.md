@@ -413,7 +413,7 @@ objects, `[]` when there are none, and nothing else on standard output
 | `gone` | `true` or `false`; `true` only appears with `--all`. |
 | `transcript` | As in the index; left out when the index has none. |
 | `title` | The session's title; left out when it has none. |
-| `prompt` | The start of the user's first message; left out when chantier can't tell, or didn't look because there is a title. |
+| `prompt` | The start of the user's first message, only for a session without a `title`; left out when chantier can't tell it. |
 
 A later version may add fields, but doesn't remove one or change its meaning.
 
