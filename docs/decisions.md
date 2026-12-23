@@ -331,3 +331,43 @@ wrong "approved" would hide a hook or a server that never runs. Settled in #27
 and #28; confirmed 2026-12-21.
 
 *Where:* `docs/spec.md` (Checking it), `internal/trust`, `cmd/chantier`.
+
+## DEC-27: `chantier sessions` reads titles and first messages from transcripts (2026-12)
+
+The list shows a session's title from its harness's transcript, or else the
+start of the user's first message. The index rarely has a title, since Claude
+Code writes one only after the session hook has run, and a list of times and
+ids doesn't let anyone recognize a session. Transcripts are private formats
+that change without notice, which is why sessions aren't captured from them
+(DEC-8); here a change only costs a title, and the session is still listed.
+Reading titles alone, and never the user's messages, would have left sessions
+without a title unrecognizable.
+
+*Where:* `docs/spec.md` (Listing sessions).
+
+## DEC-28: `chantier sessions` covers the chantier directory in use (2026-12)
+
+The index holds the sessions of every chantier directory, but the list and
+`resume` cover only the one in use, like every other command; `--dir` gives
+another's. Listing them all, with the directory shown, would have mixed
+directories that a user keeps apart on purpose.
+
+*Where:* `docs/spec.md` (Listing sessions, Resuming a session).
+
+## DEC-29: Sessions that are gone are hidden unless asked for (2026-12)
+
+A session whose transcript no longer exists is left out of the list, which says
+how many it left out; `--all` shows them, marked. Always showing them, as the
+spec first said, would have let entries that most likely can't be resumed pile
+up, since harnesses delete old transcripts and the index keeps every entry.
+
+*Where:* `docs/spec.md` (Listing sessions).
+
+## DEC-30: `chantier sessions` has a `--json` output from the start (2026-12)
+
+Scripts and the planned agent plugin get the list as JSON, whose fields are a
+contract: a later version may add some, but not remove one or change its
+meaning. Waiting until something needed it would have kept the fields free to
+change, but left scripts to parse a layout meant for people.
+
+*Where:* `docs/spec.md` (Listing sessions).

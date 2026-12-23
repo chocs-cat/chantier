@@ -381,7 +381,55 @@ session on standard input, and the command appends an entry to the index:
   hook's output to the session's context), never fails the session, and
   returns quickly. A problem goes to chantier's log in the state directory.
 - An entry stays in the index when the harness has since deleted the
-  session's transcript; `chantier sessions` marks it as gone.
+  session's transcript.
+
+### Listing sessions
+
+`chantier sessions` lists the indexed sessions of the chantier directory in
+use, newest first (DEC-28): those whose `dir` is its path, or leads to the same
+directory. It changes nothing, and doesn't wait for a session that is being
+recorded.
+
+- A session is **gone** when its entry has a transcript and no file is there
+  any more. The list leaves those out and says how many; `--all` includes them,
+  marked as gone (DEC-29). A session whose entry has no transcript, or whose
+  transcript can't be checked, isn't gone.
+- A session is shown with its title: the latest one in its transcript, or else
+  the one in the index. Without either, it is shown with the start of the
+  user's first message, leaving out text that the harness added (DEC-27).
+- Harnesses don't document their transcripts and may change them. When chantier
+  can't read one, or doesn't know its format, the session is still listed, with
+  what the index says, and the command doesn't fail.
+- What chantier reads from a transcript is only printed, never stored. The list
+  for people keeps each session's text on one line, without control characters.
+
+`--json` prints the same sessions, in the same order, as one JSON array of
+objects, `[]` when there are none, and nothing else on standard output
+(DEC-30). The layout without it can change in any version. Each object has:
+
+| Field | Value |
+|---|---|
+| `harness`, `id`, `dir`, `started` | As in the index. |
+| `gone` | `true` or `false`; `true` only appears with `--all`. |
+| `transcript` | As in the index; left out when the index has none. |
+| `title` | The session's title; left out when it has none. |
+| `prompt` | The start of the user's first message, only for a session without a `title`; left out when chantier can't tell it. |
+
+A later version may add fields, but doesn't remove one or change its meaning.
+
+### Resuming a session
+
+`chantier sessions resume <id>` finds a session of the same directory by its
+id, or by the start of it when only one session matches. An id that is
+complete wins over a longer one that starts with it. When none or several
+match, it starts nothing and fails, and names the ones that match.
+
+Then it runs the harness's resume command from the table above, in the chantier
+directory. The harness takes over the terminal, and its exit status is the
+command's. When the harness's command isn't on the `PATH`, chantier fails and
+names it. A session that is gone is found too, and its harness is asked to
+resume it: a harness may have moved a transcript, and it says so itself when it
+can't find the session.
 
 ## Trust
 
@@ -490,8 +538,8 @@ the user, since it says what they worked on.
 | `chantier init` | Creates what is missing of the chantier directory, as [Creating it](#creating-it) describes, then renders and says what to trust in each harness. It never changes what the user has there, so running it again only puts back what is missing and renders. |
 | `chantier render [--force]` | Writes the rendered files from `chantier.toml`, as [Rendering](#rendering) describes. |
 | `chantier doctor` | Checks the layout, the rendered files, `chantier` on the `PATH`, the variables that secrets refer to, and trust, as [Checking it](#checking-it) describes, and says what to fix. Exits non-zero when something needs fixing. |
-| `chantier sessions` | Lists the indexed sessions, newest first. |
-| `chantier sessions resume <id>` | Resumes a session in the chantier directory with its harness's resume command. A unique prefix of the id is enough. |
+| `chantier sessions [--all] [--json]` | Lists the directory's indexed sessions, newest first, as [Listing sessions](#listing-sessions) describes. |
+| `chantier sessions resume <id>` | Resumes a session in the chantier directory with its harness's resume command, as [Resuming a session](#resuming-a-session) describes. A unique prefix of the id is enough. |
 | `chantier --version` | Prints `chantier` and its version, such as `chantier 0.2.0`, and exits. |
 
 Rendered files call two more, which aren't for users to run:
