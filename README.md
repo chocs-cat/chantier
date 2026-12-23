@@ -17,12 +17,8 @@ to configure it and an agent plugin that follows the spec.
 Needs Go 1.26 or later:
 
 ```bash
-GOPRIVATE=github.com/chocs-cat go install github.com/chocs-cat/chantier/cmd/chantier@latest
+go install github.com/chocs-cat/chantier/cmd/chantier@latest
 ```
-
-`GOPRIVATE` is there because the repository is private for now: it has Go fetch
-the code with your own `git`, which needs access to the repository on GitHub
-(`gh auth setup-git` gives it the GitHub CLI's).
 
 That puts `chantier` in `~/go/bin`, unless `GOBIN` or `GOPATH` says otherwise.
 The folder must be on the `PATH` your harnesses start with, since the files
