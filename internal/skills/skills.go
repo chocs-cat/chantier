@@ -1,5 +1,5 @@
-// Package skills reads the skills of a chantier directory, as the spec's
-// "Listing skills" section describes. It changes nothing.
+// Package skills lists, creates and deletes the skills of a chantier directory,
+// as the spec's "The TUI" section describes.
 package skills
 
 import (

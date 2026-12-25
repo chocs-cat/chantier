@@ -628,6 +628,12 @@ skill leaves `.agents/skills/` only once all of it is in `backups/`: if that
 fails, it stays as it was. For a skill that is a symbolic link, the TUI removes
 only the link, says where it led, and leaves what it leads to alone.
 
+Once the user quits, `chantier` prints where each skill it deleted is, or where
+the link it removed led, on a line of its own below the TUI's screen, so that the
+path can be copied as one. When a skill can't be moved in one step, because
+`backups/` is on another file system, it is copied there and then removed. If
+only the removal fails, the TUI says so, and the copy stays in `backups/`.
+
 The TUI creates and deletes nothing when `.agents/` is a symbolic link or isn't
 a directory, as for a render (DEC-17). `.agents/skills/` may itself be a link to
 a folder.

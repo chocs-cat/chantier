@@ -9,9 +9,9 @@ session's instructions, tools and history to the directory it starts in;
 chantier gives the sessions with no obvious place to start a directory of
 their own, configured with the instructions, skills, plugins and MCP servers
 they should have. It is a short [spec](docs/spec.md), a command that sets the
-directory up, checks it, and lists and resumes its sessions, a TUI that shows
-its skills and opens its files, and in time an agent plugin that follows the
-spec.
+directory up, checks it, and lists and resumes its sessions, a TUI that
+creates, edits and deletes its skills and opens its instructions, and in time an
+agent plugin that follows the spec.
 
 ## Install
 
@@ -75,6 +75,8 @@ When there is no directory yet, it offers to create it, as `chantier init` does.
 |---|---|
 | `↑` `↓` | Selects a skill |
 | `Enter` | Opens the selected skill's `SKILL.md` |
+| `n` | Creates a skill |
+| `d` | Deletes the selected skill, once you confirm |
 | `a` | Opens `AGENTS.md` |
 | `c` | Opens `CLAUDE.md` |
 | `/` | Finds a skill by its name |
@@ -85,6 +87,16 @@ Files open in your editor: `$VISUAL`, then `$EDITOR`, then `vi`. Either variable
 can have arguments, such as `code --wait`. If `AGENTS.md` or `CLAUDE.md` is
 missing, quit: `chantier` then prints the command that creates it.
 
+A new skill needs a name, of up to 64 lowercase letters, digits and hyphens, and
+a description, of up to 1024 characters. Its `SKILL.md` then opens in your editor
+for you to write the instructions.
+
+A deleted skill moves to a new folder in `~/.local/state/chantier/backups/`, and
+`chantier` prints its path when you quit. To get the skill back, move its folder
+to `.agents/skills/` again. When the skill is a symbolic link, only the link is
+removed. chantier never empties `backups/`, so clear it yourself when you want
+to.
+
 In a script, where its input or output isn't a terminal, `chantier` prints the
 directory's path instead, whether or not the directory exists:
 
@@ -94,13 +106,14 @@ cd "$(chantier)"
 
 ### Configure it
 
-`chantier` opens the first three in your editor (see [Open it](#open-it)); edit
-`chantier.toml` yourself.
+`chantier` opens `AGENTS.md`, `CLAUDE.md` and your skills in your editor, and
+creates and deletes skills (see [Open it](#open-it)); edit `chantier.toml`
+yourself.
 
 - `AGENTS.md` holds the instructions every session there gets. Lines for Claude
   Code alone go in `CLAUDE.md`, after its `@AGENTS.md`.
-- Skills go in `.agents/skills/<name>/SKILL.md`. Create a new one's folder
-  yourself; it needs a `name` and a `description` in the front matter.
+- Skills go in `.agents/skills/<name>/SKILL.md`, with a `name` and a
+  `description` in the front matter. Press `n` in the TUI to create one.
 - `chantier.toml` declares the MCP servers, and any settings of your own, once
   for every harness:
 

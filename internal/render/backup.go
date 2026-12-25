@@ -5,7 +5,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"time"
 
 	"github.com/chocs-cat/chantier/internal/state"
 )
@@ -22,13 +21,9 @@ func backUp(dir, stateDir string, names []string) ([]Backup, error) {
 	if len(names) == 0 {
 		return nil, nil
 	}
-	parent := filepath.Join(stateDir, "backups")
-	if err := os.MkdirAll(parent, 0o700); err != nil {
-		return nil, fmt.Errorf("make the backup directory: %w", err)
-	}
-	into, err := os.MkdirTemp(parent, time.Now().UTC().Format("20060102T150405Z")+"-*")
+	into, err := state.NewBackup(stateDir)
 	if err != nil {
-		return nil, fmt.Errorf("make the backup directory: %w", err)
+		return nil, err
 	}
 	var made []Backup
 	for _, name := range names {
