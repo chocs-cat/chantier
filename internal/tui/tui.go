@@ -32,10 +32,12 @@ func Run(dir string, stdin io.Reader, stdout io.Writer) error {
 func run(dir string, stdin io.Reader, stdout io.Writer, options ...tea.ProgramOption) error {
 	options = append(options, tea.WithInput(stdin), tea.WithOutput(stdout))
 	last, err := tea.NewProgram(newModel(dir), options...).Run()
-	if err != nil {
-		return err
+	// Also after an error: only this says where a deleted skill is.
+	if m, ok := last.(model); ok {
+		if _, printErr := io.WriteString(stdout, m.farewell()); err == nil {
+			err = printErr
+		}
 	}
-	_, err = io.WriteString(stdout, last.(model).advice())
 	return err
 }
 
@@ -44,6 +46,7 @@ var (
 	openKey         = key.NewBinding(key.WithKeys("enter"), key.WithHelp("↵", "open"))
 	instructionsKey = key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "AGENTS.md"))
 	newKey          = key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "new"))
+	deleteKey       = key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "delete"))
 	claudeKey       = key.NewBinding(key.WithKeys("c"), key.WithHelp("c", "CLAUDE.md"))
 )
 
@@ -55,6 +58,10 @@ type model struct {
 	edit func(path string) tea.Cmd
 	// form is the new skill the user is typing in, or nil.
 	form *form
+	// doomed is the skill to delete once the user confirms, or nil.
+	doomed *doomed
+	// deleted says where the skills deleted so far are.
+	deleted []skills.Deleted
 	// notice is shown under the list until the next key.
 	notice string
 	// missing names the files the user wanted to open that weren't there.
@@ -99,26 +106,31 @@ func newModel(dir string) model {
 	l.SetStatusBarItemName("skill", "skills")
 	// Not esc too, as by default: it also leaves the filter.
 	l.KeyMap.Quit = key.NewBinding(key.WithKeys("q"), key.WithHelp("q", "quit"))
+	// Not d too, as by default: it deletes.
+	l.KeyMap.NextPage.SetKeys("right", "l", "pgdown", "f")
 	// Short enough for all of the help to fit in 80 columns, with the keys for
 	// the instructions only in the full one.
 	l.KeyMap.CursorUp.SetHelp("↑", "up")
 	l.KeyMap.CursorDown.SetHelp("↓", "down")
 	l.KeyMap.Filter.SetHelp("/", "find")
-	l.AdditionalShortHelpKeys = func() []key.Binding { return []key.Binding{openKey, newKey} }
+	l.AdditionalShortHelpKeys = func() []key.Binding { return []key.Binding{openKey, newKey, deleteKey} }
 	l.AdditionalFullHelpKeys = func() []key.Binding {
-		return []key.Binding{openKey, newKey, instructionsKey, claudeKey}
+		return []key.Binding{openKey, newKey, deleteKey, instructionsKey, claudeKey}
 	}
 	return model{dir: dir, list: l, edit: edit, isDark: true}
 }
 
 func (m model) Init() tea.Cmd {
-	return tea.Batch(m.readSkills, tea.RequestBackgroundColor)
+	return tea.Batch(m.reload, tea.RequestBackgroundColor)
 }
 
-func (m model) readSkills() tea.Msg {
+func (m model) readSkills() skillsMsg {
 	found, err := skills.List(m.dir)
 	return skillsMsg{found, err}
 }
+
+// reload is readSkills as a command.
+func (m model) reload() tea.Msg { return m.readSkills() }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
@@ -136,7 +148,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.notify(editorProblem(msg.err))
 		}
 		// Also when it failed: it may have saved something before that.
-		return m, m.readSkills
+		return m, m.reload
 	case tea.PasteMsg:
 		if m.form != nil {
 			return m.updateForm(msg)
@@ -144,6 +156,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyPressMsg:
 		if m.form != nil {
 			return m.updateForm(msg)
+		}
+		if m.doomed != nil {
+			return m.updateDoomed(msg)
 		}
 		m.notify("")
 		if m.list.FilterState() == list.Filtering {
@@ -158,6 +173,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case key.Matches(msg, newKey):
 			m.form = newForm(m.isDark)
 			m.layOut()
+			return m, nil
+		case key.Matches(msg, deleteKey):
+			if selected, ok := m.list.SelectedItem().(item); ok {
+				m.askToDelete(selected.Skill)
+			}
 			return m, nil
 		case key.Matches(msg, instructionsKey):
 			return m, m.editInstructions("AGENTS.md")
@@ -198,9 +218,15 @@ func (m model) lacks(name string) bool {
 	return errors.Is(err, fs.ErrNotExist)
 }
 
-// advice returns what to print once the TUI has left the screen: the command
-// that creates the files the user found missing, on a line of its own so that
-// it can be copied as it is (DEC-23). It is empty when none is missing anymore.
+// farewell returns what to print once the TUI has left the screen, or nothing.
+func (m model) farewell() string {
+	parts := []string{m.whereabouts(), m.advice()}
+	return strings.Join(slices.DeleteFunc(parts, func(part string) bool { return part == "" }), "\n")
+}
+
+// advice returns the command that creates the files the user found missing, on a
+// line of its own so that it can be copied as it is (DEC-23). It is empty when
+// none is missing anymore.
 func (m model) advice() string {
 	missing := slices.DeleteFunc(slices.Clone(m.missing), func(name string) bool { return !m.lacks(name) })
 	if len(missing) == 0 {
@@ -291,6 +317,8 @@ func (m model) View() tea.View {
 	case !m.ready || m.width == 0:
 	case m.form != nil:
 		view.SetContent(m.page(m.formView(), m.list.Help.ShortHelpView(formKeys)))
+	case m.doomed != nil:
+		view.SetContent(m.page(m.message(m.doomed.question), m.list.Help.ShortHelpView(confirmKeys)))
 	case m.failure != "":
 		view.SetContent(m.page(m.message(strings.TrimSpace(m.failure+"\n\n"+m.notice)), m.list.Help.View(m.list)))
 	case m.notice != "":

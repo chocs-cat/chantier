@@ -2,6 +2,7 @@ package tui
 
 import (
 	"bytes"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -212,17 +213,43 @@ func TestReportsAnEditorThatCannotStart(t *testing.T) {
 	}
 }
 
-// runKeys runs the whole TUI on a screen of 80 columns, with these keys, and
-// returns what is on the terminal once it has left the screen.
-func runKeys(t *testing.T, dir, keys string) string {
+// terminal holds back the keys until the screen shows the text ready.
+type terminal struct {
+	keys  io.Reader
+	ready string
+	shown chan struct{}
+	out   bytes.Buffer
+}
+
+func (r *terminal) Read(p []byte) (int, error) {
+	<-r.shown
+	return r.keys.Read(p)
+}
+
+func (r *terminal) Write(p []byte) (int, error) {
+	n, err := r.out.Write(p)
+	select {
+	case <-r.shown:
+	default:
+		if strings.Contains(ansi.Strip(r.out.String()), r.ready) {
+			close(r.shown)
+		}
+	}
+	return n, err
+}
+
+// runKeys runs the whole TUI on a screen of 80 columns, with these keys once it
+// shows the text ready, and returns what is on the terminal once it has left
+// the screen.
+func runKeys(t *testing.T, dir, ready, keys string) string {
 	t.Helper()
-	var out bytes.Buffer
-	if err := run(dir, strings.NewReader(keys), &out, tea.WithWindowSize(80, 24)); err != nil {
+	term := &terminal{keys: strings.NewReader(keys), ready: ready, shown: make(chan struct{})}
+	if err := run(dir, term, term, tea.WithWindowSize(80, 24)); err != nil {
 		t.Fatal(err)
 	}
-	_, after, found := strings.Cut(out.String(), ansi.ResetModeAltScreenSaveCursor)
+	_, after, found := strings.Cut(term.out.String(), ansi.ResetModeAltScreenSaveCursor)
 	if !found {
-		t.Fatalf("the TUI didn't leave the screen: %q", out.String())
+		t.Fatalf("the TUI didn't leave the screen: %q", term.out.String())
 	}
 	return ansi.Strip(after)
 }
@@ -248,7 +275,7 @@ func TestGivesTheInitCommandWhenAFileIsMissing(t *testing.T) {
 			"cq":   "CLAUDE.md is",
 			"acaq": "AGENTS.md and CLAUDE.md are",
 		} {
-			lines := strings.Split(runKeys(t, dir, keys), "\n")
+			lines := strings.Split(runKeys(t, dir, "No skills", keys), "\n")
 			if !slices.Contains(lines, command) {
 				t.Errorf("after %s, no line is %q:\n%s", keys, command, strings.Join(lines, "\n"))
 			}
@@ -256,7 +283,7 @@ func TestGivesTheInitCommandWhenAFileIsMissing(t *testing.T) {
 				t.Errorf("after %s, it doesn't say that %s missing:\n%s", keys, names, text)
 			}
 		}
-		if got := runKeys(t, dir, "q"); strings.Contains(got, "init") {
+		if got := runKeys(t, dir, "No skills", "q"); strings.Contains(got, "init") {
 			t.Errorf("without looking for a file, it printed %q", got)
 		}
 	}

@@ -50,6 +50,21 @@ func Dir() (string, error) {
 	return dir, nil
 }
 
+// NewBackup creates a new folder in the backups/ of the state directory dir,
+// which only the user can reach, so that no earlier backup is overwritten
+// (DEC-12, DEC-37).
+func NewBackup(dir string) (string, error) {
+	parent := filepath.Join(dir, "backups")
+	if err := os.MkdirAll(parent, dirMode); err != nil {
+		return "", fmt.Errorf("make the backup directory: %w", err)
+	}
+	into, err := os.MkdirTemp(parent, time.Now().UTC().Format("20060102T150405Z")+"-*")
+	if err != nil {
+		return "", fmt.Errorf("make the backup directory: %w", err)
+	}
+	return into, nil
+}
+
 // Log adds a line to chantier's log, for commands that must stay silent.
 func Log(message string) error {
 	dir, err := Dir()
