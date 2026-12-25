@@ -49,7 +49,7 @@ func send(t *testing.T, m model, msg tea.Msg) (model, tea.Cmd) {
 func press(t *testing.T, m model, code rune) (model, tea.Cmd) {
 	t.Helper()
 	msg := tea.KeyPressMsg{Code: code}
-	if code > ' ' && code < tea.KeyExtended {
+	if code > ' ' && code < tea.KeyExtended && code != tea.KeyBackspace {
 		msg.Text = string(code)
 	}
 	return send(t, m, msg)

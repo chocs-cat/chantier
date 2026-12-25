@@ -43,6 +43,7 @@ func run(dir string, stdin io.Reader, stdout io.Writer, options ...tea.ProgramOp
 var (
 	openKey         = key.NewBinding(key.WithKeys("enter"), key.WithHelp("↵", "open"))
 	instructionsKey = key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "AGENTS.md"))
+	newKey          = key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "new"))
 	claudeKey       = key.NewBinding(key.WithKeys("c"), key.WithHelp("c", "CLAUDE.md"))
 )
 
@@ -52,6 +53,8 @@ type model struct {
 	// edit opens a file in the user's editor and ends in an editedMsg. It is a
 	// field for the tests, which have no terminal to hand over.
 	edit func(path string) tea.Cmd
+	// form is the new skill the user is typing in, or nil.
+	form *form
 	// notice is shown under the list until the next key.
 	notice string
 	// missing names the files the user wanted to open that weren't there.
@@ -59,11 +62,15 @@ type model struct {
 	// keep is the path of the skill to select again once the filter has gone
 	// over skills that were read again.
 	keep string
+	// created is the path of a new skill, to select once the skills are read
+	// again.
+	created string
 	// failure says why the skills can't be read, or is empty.
 	failure string
 	// ready is set once the skills have been read, so that the first screen
 	// doesn't say there are none.
 	ready         bool
+	isDark        bool
 	width, height int
 }
 
@@ -92,13 +99,16 @@ func newModel(dir string) model {
 	l.SetStatusBarItemName("skill", "skills")
 	// Not esc too, as by default: it also leaves the filter.
 	l.KeyMap.Quit = key.NewBinding(key.WithKeys("q"), key.WithHelp("q", "quit"))
-	// Short enough for all of the help to fit in 80 columns.
+	// Short enough for all of the help to fit in 80 columns, with the keys for
+	// the instructions only in the full one.
 	l.KeyMap.CursorUp.SetHelp("↑", "up")
 	l.KeyMap.CursorDown.SetHelp("↓", "down")
 	l.KeyMap.Filter.SetHelp("/", "find")
-	keys := func() []key.Binding { return []key.Binding{openKey, instructionsKey, claudeKey} }
-	l.AdditionalShortHelpKeys, l.AdditionalFullHelpKeys = keys, keys
-	return model{dir: dir, list: l, edit: edit}
+	l.AdditionalShortHelpKeys = func() []key.Binding { return []key.Binding{openKey, newKey} }
+	l.AdditionalFullHelpKeys = func() []key.Binding {
+		return []key.Binding{openKey, newKey, instructionsKey, claudeKey}
+	}
+	return model{dir: dir, list: l, edit: edit, isDark: true}
 }
 
 func (m model) Init() tea.Cmd {
@@ -127,7 +137,14 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		// Also when it failed: it may have saved something before that.
 		return m, m.readSkills
+	case tea.PasteMsg:
+		if m.form != nil {
+			return m.updateForm(msg)
+		}
 	case tea.KeyPressMsg:
+		if m.form != nil {
+			return m.updateForm(msg)
+		}
 		m.notify("")
 		if m.list.FilterState() == list.Filtering {
 			break // the keys are the filter's text
@@ -138,19 +155,26 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, m.edit(selected.Path)
 			}
 			return m, nil
+		case key.Matches(msg, newKey):
+			m.form = newForm(m.isDark)
+			m.layOut()
+			return m, nil
 		case key.Matches(msg, instructionsKey):
 			return m, m.editInstructions("AGENTS.md")
 		case key.Matches(msg, claudeKey):
 			return m, m.editInstructions("CLAUDE.md")
 		}
 	}
-	var cmd tea.Cmd
+	var formCmd, cmd tea.Cmd
+	if m.form != nil {
+		formCmd = m.form.update(msg) // such as the clipboard's text
+	}
 	m.list, cmd = m.list.Update(msg)
 	if _, ok := msg.(list.FilterMatchesMsg); ok && m.keep != "" {
 		m.selectSkill(m.keep)
 		m.keep = ""
 	}
-	return m, cmd
+	return m, tea.Batch(formCmd, cmd)
 }
 
 // editInstructions opens the file with this name in the chantier directory.
@@ -205,6 +229,9 @@ func (m *model) layOut() {
 		height -= lipgloss.Height(m.message(m.notice))
 	}
 	m.list.SetSize(m.width, max(height, 0))
+	if m.form != nil {
+		m.form.setWidth(m.width)
+	}
 }
 
 // show puts the skills in the list, with the same one selected as before.
@@ -212,6 +239,9 @@ func (m *model) show(msg skillsMsg) tea.Cmd {
 	var selected string
 	if before, ok := m.list.SelectedItem().(item); ok {
 		selected = before.Path
+	}
+	if m.created != "" {
+		selected, m.created = m.created, ""
 	}
 	m.ready = true
 	m.failure = ""
@@ -243,6 +273,10 @@ func (m *model) selectSkill(path string) {
 }
 
 func (m *model) setColors(isDark bool) {
+	m.isDark = isDark
+	if m.form != nil {
+		m.form.setColors(isDark)
+	}
 	delegate := list.NewDefaultDelegate()
 	delegate.Styles = list.NewDefaultItemStyles(isDark)
 	m.list.SetDelegate(delegate)
@@ -255,19 +289,26 @@ func (m model) View() tea.View {
 	view.AltScreen = true
 	switch {
 	case !m.ready || m.width == 0:
+	case m.form != nil:
+		view.SetContent(m.page(m.formView(), m.list.Help.ShortHelpView(formKeys)))
 	case m.failure != "":
-		view.SetContent(lipgloss.JoinVertical(
-			lipgloss.Left,
-			m.list.Styles.TitleBar.Render(m.list.Styles.Title.Render(m.list.Title)),
-			m.message(strings.TrimSpace(m.failure+"\n\n"+m.notice)),
-			m.list.Styles.HelpStyle.Render(m.list.Help.View(m.list)),
-		))
+		view.SetContent(m.page(m.message(strings.TrimSpace(m.failure+"\n\n"+m.notice)), m.list.Help.View(m.list)))
 	case m.notice != "":
 		view.SetContent(lipgloss.JoinVertical(lipgloss.Left, m.list.View(), m.message(m.notice)))
 	default:
 		view.SetContent(m.list.View())
 	}
 	return view
+}
+
+// page lays out a screen without the list.
+func (m model) page(content, help string) string {
+	return lipgloss.JoinVertical(
+		lipgloss.Left,
+		m.list.Styles.TitleBar.Render(m.list.Styles.Title.Render(m.list.Title)),
+		content,
+		m.list.Styles.HelpStyle.Render(help),
+	)
 }
 
 // message lays out a text of chantier's own over the width of the screen, in
