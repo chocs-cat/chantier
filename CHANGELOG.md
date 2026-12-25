@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0](https://github.com/chocs-cat/chantier/compare/v0.4.0...v0.5.0) (2026-12-25)
+
+
+### Features
+
+* **tui:** create and delete skills ([#63](https://github.com/chocs-cat/chantier/issues/63)) ([6b2dbb5](https://github.com/chocs-cat/chantier/commit/6b2dbb57dd632fe76ad729fd29759e80d920450c)), refs [#39](https://github.com/chocs-cat/chantier/issues/39)
+* **tui:** list skills and open files from a TUI ([#59](https://github.com/chocs-cat/chantier/issues/59)) ([e415794](https://github.com/chocs-cat/chantier/commit/e41579418f6785387eb4f1360fc1be316ab60443))
+
 ## [0.4.0](https://github.com/chocs-cat/chantier/compare/v0.3.0...v0.4.0) (2026-12-23)
 
 
