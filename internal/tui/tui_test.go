@@ -56,11 +56,14 @@ func press(t *testing.T, m model, code rune) (model, tea.Cmd) {
 	return send(t, m, msg)
 }
 
+// checkScreen checks that the screen shows each text, wherever its lines break:
+// that depends on the length of the temporary directory's path.
 func checkScreen(t *testing.T, m model, wants ...string) {
 	t.Helper()
 	screen := ansi.Strip(m.View().Content)
+	words := strings.Join(strings.Fields(screen), " ")
 	for _, want := range wants {
-		if !strings.Contains(screen, want) {
+		if !strings.Contains(screen, want) && !strings.Contains(words, want) {
 			t.Errorf("the screen doesn't show %q:\n%s", want, screen)
 		}
 	}

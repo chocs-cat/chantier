@@ -85,7 +85,7 @@ func TestDeletesOnlyALink(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := openModel(t, dir)
-	m, _ = send(t, m, tea.WindowSizeMsg{Width: 200, Height: 24})
+	m, _ = send(t, m, tea.WindowSizeMsg{Width: 1000, Height: 24})
 	m, _ = press(t, m, 'd')
 	checkScreen(t, m, "Only the link", target)
 	m, _ = press(t, m, 'y')
