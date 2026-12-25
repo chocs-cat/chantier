@@ -590,8 +590,11 @@ counts as unset. The value is a shell command that may have arguments, such as
 `code --wait`, and gets the file's path as its last one. The editor takes over
 the terminal, and the TUI shows the files as they are once it exits.
 
-When `AGENTS.md` or `CLAUDE.md` is missing, the TUI opens nothing and names
-`chantier init`, which creates it with what it needs to hold.
+When `AGENTS.md` or `CLAUDE.md` is missing, the TUI opens nothing and says so.
+Once the user quits, `chantier` prints the `chantier init` command that creates
+the file with what it needs to hold, on a line of its own below the TUI's
+screen: inside it, the command would be broken into lines that can't be copied
+as one (DEC-23). It prints nothing if the file is there by then.
 
 ### Listing skills
 

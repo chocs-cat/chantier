@@ -82,7 +82,8 @@ When there is no directory yet, it offers to create it, as `chantier init` does.
 | `q` | Quits |
 
 Files open in your editor: `$VISUAL`, then `$EDITOR`, then `vi`. Either variable
-can have arguments, such as `code --wait`.
+can have arguments, such as `code --wait`. If `AGENTS.md` or `CLAUDE.md` is
+missing, quit: `chantier` then prints the command that creates it.
 
 In a script, where its input or output isn't a terminal, `chantier` prints the
 directory's path instead, whether or not the directory exists:

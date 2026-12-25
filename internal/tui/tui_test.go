@@ -1,8 +1,10 @@
 package tui
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -210,29 +212,73 @@ func TestReportsAnEditorThatCannotStart(t *testing.T) {
 	}
 }
 
-func TestNamesInitWhenAFileIsMissing(t *testing.T) {
+// runKeys runs the whole TUI on a screen of 80 columns, with these keys, and
+// returns what is on the terminal once it has left the screen.
+func runKeys(t *testing.T, dir, keys string) string {
+	t.Helper()
+	var out bytes.Buffer
+	if err := run(dir, strings.NewReader(keys), &out, tea.WithWindowSize(80, 24)); err != nil {
+		t.Fatal(err)
+	}
+	_, after, found := strings.Cut(out.String(), ansi.ResetModeAltScreenSaveCursor)
+	if !found {
+		t.Fatalf("the TUI didn't leave the screen: %q", out.String())
+	}
+	return ansi.Strip(after)
+}
+
+func TestGivesTheInitCommandWhenAFileIsMissing(t *testing.T) {
 	userHome := t.TempDir()
 	t.Setenv("HOME", userHome)
 	t.Setenv(home.EnvVar, "")
-	usual, other := home.In(userHome), filepath.Join(userHome, "it's  mine")
-	for dir, want := range map[string]string{
-		usual: "run: chantier init",
-		other: "chantier --dir '" + userHome + "/it'\\''s  mine' init",
+	usual := home.In(userHome)
+	other := filepath.Join(userHome, "a-long-path-with-hyphens", "that-does-not-fit-in-80-columns", "it's  mine")
+	for dir, command := range map[string]string{
+		usual: "chantier init",
+		other: "chantier --dir '" + strings.ReplaceAll(other, "'", `'\''`) + "' init",
 	} {
-		if err := os.Mkdir(dir, 0o755); err != nil {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		for code, name := range map[rune]string{'a': "AGENTS.md", 'c': "CLAUDE.md"} {
-			m := openModel(t, dir)
-			m, _ = send(t, m, tea.WindowSizeMsg{Width: 400, Height: 30})
-			m, cmd := press(t, m, code)
-			if cmd != nil {
-				t.Errorf("%s: something runs", name)
+		if got := home.Command(dir, "init"); got != command {
+			t.Fatalf("the command is %q, want %q", got, command)
+		}
+		for keys, names := range map[string]string{
+			"aq":   "AGENTS.md is",
+			"cq":   "CLAUDE.md is",
+			"acaq": "AGENTS.md and CLAUDE.md are",
+		} {
+			lines := strings.Split(runKeys(t, dir, keys), "\n")
+			if !slices.Contains(lines, command) {
+				t.Errorf("after %s, no line is %q:\n%s", keys, command, strings.Join(lines, "\n"))
 			}
-			checkScreen(t, m, name+" is missing", want)
-			if _, err := os.Lstat(filepath.Join(dir, name)); !os.IsNotExist(err) {
-				t.Errorf("%s was created", name)
+			if text := strings.Join(lines, "\n"); !strings.Contains(text, names+" missing") {
+				t.Errorf("after %s, it doesn't say that %s missing:\n%s", keys, names, text)
 			}
+		}
+		if got := runKeys(t, dir, "q"); strings.Contains(got, "init") {
+			t.Errorf("without looking for a file, it printed %q", got)
+		}
+	}
+}
+
+func TestOpensNothingWhenAFileIsMissing(t *testing.T) {
+	dir := t.TempDir()
+	for code, name := range map[rune]string{'a': "AGENTS.md", 'c': "CLAUDE.md"} {
+		m := openModel(t, dir)
+		m, _ = send(t, m, tea.WindowSizeMsg{Width: 80, Height: 24})
+		m, cmd := press(t, m, code)
+		if cmd != nil {
+			t.Errorf("%s: something runs", name)
+		}
+		checkScreen(t, m, name+" is missing", "chantier init")
+		if _, err := os.Lstat(filepath.Join(dir, name)); !os.IsNotExist(err) {
+			t.Errorf("%s was created", name)
+		}
+		// Once the file is there, there is nothing left to do.
+		put(t, filepath.Join(dir, name), "")
+		if got := m.advice(); got != "" {
+			t.Errorf("with %s created meanwhile, it still says %q", name, got)
 		}
 	}
 }

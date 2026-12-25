@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"unicode"
 
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
@@ -24,9 +23,19 @@ import (
 )
 
 // Run shows the TUI for the chantier directory dir, an absolute path, until the
-// user quits. Both streams are the terminal.
+// user quits, then prints what the user still has to do. Both streams are the
+// terminal.
 func Run(dir string, stdin io.Reader, stdout io.Writer) error {
-	_, err := tea.NewProgram(newModel(dir), tea.WithInput(stdin), tea.WithOutput(stdout)).Run()
+	return run(dir, stdin, stdout)
+}
+
+func run(dir string, stdin io.Reader, stdout io.Writer, options ...tea.ProgramOption) error {
+	options = append(options, tea.WithInput(stdin), tea.WithOutput(stdout))
+	last, err := tea.NewProgram(newModel(dir), options...).Run()
+	if err != nil {
+		return err
+	}
+	_, err = io.WriteString(stdout, last.(model).advice())
 	return err
 }
 
@@ -45,6 +54,8 @@ type model struct {
 	edit func(path string) tea.Cmd
 	// notice is shown under the list until the next key.
 	notice string
+	// missing names the files the user wanted to open that weren't there.
+	missing []string
 	// keep is the path of the skill to select again once the filter has gone
 	// over skills that were read again.
 	keep string
@@ -144,26 +155,46 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // editInstructions opens the file with this name in the chantier directory.
 // When it is missing it opens nothing: an empty one wouldn't hold what
-// `chantier init` puts there.
+// `chantier init` puts there. The command to run waits for advice, since the
+// screen would break it into lines that can't be copied as one.
 func (m *model) editInstructions(name string) tea.Cmd {
-	path := filepath.Join(m.dir, name)
-	if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
-		m.notify(name + " is missing. To create it, quit and run: " + home.Command(m.dir, "init"))
+	if m.lacks(name) {
+		if !slices.Contains(m.missing, name) {
+			m.missing = append(m.missing, name)
+		}
+		m.notify(name + " is missing. Quit to get the `chantier init` command that creates it.")
 		return nil
 	}
-	return m.edit(path)
+	return m.edit(filepath.Join(m.dir, name))
 }
 
-// notify shows the text under the list, or nothing when it is empty. It drops
-// what could act on the terminal, and keeps the rest as it is: the text may be
-// a command to copy.
+// lacks says whether nothing has this name in the chantier directory.
+func (m model) lacks(name string) bool {
+	_, err := os.Lstat(filepath.Join(m.dir, name))
+	return errors.Is(err, fs.ErrNotExist)
+}
+
+// advice returns what to print once the TUI has left the screen: the command
+// that creates the files the user found missing, on a line of its own so that
+// it can be copied as it is (DEC-23). It is empty when none is missing anymore.
+func (m model) advice() string {
+	missing := slices.DeleteFunc(slices.Clone(m.missing), func(name string) bool { return !m.lacks(name) })
+	if len(missing) == 0 {
+		return ""
+	}
+	are, them := "is", "it"
+	if len(missing) > 1 {
+		are, them = "are", "them"
+	}
+	return strings.Join(missing, " and ") + " " + are + " missing. To create " + them + ", run:\n\n" +
+		home.Command(m.dir, "init") + "\n"
+}
+
+// notify shows the text, which is safe for a terminal, under the list, or
+// nothing when it is empty. The screen's width decides where its lines break,
+// so it never holds a command to copy.
 func (m *model) notify(text string) {
-	m.notice = strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) {
-			return -1
-		}
-		return r
-	}, text)
+	m.notice = text
 	m.layOut()
 }
 
