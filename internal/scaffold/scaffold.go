@@ -79,7 +79,7 @@ func find(dir string) (*Scaffold, []stop) {
 	if err := render.CheckDir(dir); err != nil {
 		stops = append(stops, stop{err: err})
 	}
-	if err := checkPlace(dir); err != nil {
+	if err := CheckPlace(dir); err != nil {
 		stops = append(stops, stop{err: err, fix: "move it away and " + again})
 	}
 
@@ -108,10 +108,11 @@ func find(dir string) (*Scaffold, []stop) {
 	return s, stops
 }
 
-// checkPlace checks that dir is a directory, a link to one, or missing. It
-// looks at dir itself before what it leads to: the other way round, a directory
-// another init creates in between would pass for a link that leads nowhere.
-func checkPlace(dir string) error {
+// CheckPlace checks that dir, an absolute path, is a directory, a link to one,
+// or missing. It looks at dir itself before what it leads to: the other way
+// round, a directory another init creates in between would pass for a link that
+// leads nowhere.
+func CheckPlace(dir string) error {
 	info, err := os.Lstat(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil

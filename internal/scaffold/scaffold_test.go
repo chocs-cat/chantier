@@ -554,8 +554,8 @@ func TestCheckPlaceWhileItIsCreated(t *testing.T) {
 				done = true
 			default:
 			}
-			if err := checkPlace(dir); err != nil {
-				t.Fatalf("checkPlace() = %v while the directory was created", err)
+			if err := CheckPlace(dir); err != nil {
+				t.Fatalf("CheckPlace() = %v while the directory was created", err)
 			}
 		}
 	}

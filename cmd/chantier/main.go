@@ -1,7 +1,8 @@
-// Command chantier manages the chantier directory. For now it prints where
-// that directory is, creates it, renders the files harnesses read there, checks
-// that it works, lists and resumes the sessions started there, records them for
-// the harnesses' session hooks, and launches MCP servers for them.
+// Command chantier manages the chantier directory. It opens the TUI,
+// or prints where the directory is, creates it, renders the files harnesses
+// read there, checks that it works, lists and resumes the sessions started
+// there, records them for the harnesses' session hooks, and launches MCP
+// servers for them.
 package main
 
 import (
@@ -63,6 +64,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	command := flags.Args()
 	switch {
 	case len(command) == 0:
+		return open(*dir, stdin, stdout, stderr)
 	case command[0] == "init":
 		return initialize(*dir, command[1:], stdout, stderr)
 	case command[0] == "render":
@@ -89,15 +91,4 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintf(stderr, "chantier: unknown command %q\n", strings.Join(command, " "))
 		return 2
 	}
-
-	path, err := home.Dir(*dir)
-	if err != nil {
-		_, _ = fmt.Fprintln(stderr, "chantier:", err)
-		return 1
-	}
-	if _, err := fmt.Fprintln(stdout, path); err != nil {
-		_, _ = fmt.Fprintln(stderr, "chantier:", err)
-		return 1
-	}
-	return 0
 }
