@@ -532,14 +532,15 @@ the user, since it says what they worked on.
   step (DEC-18).
 - `render.lock`: an empty file, there only to be locked.
 - `sessions.jsonl`: the session index.
-- `backups/`: copies of the files `chantier render --force` replaced.
+- `backups/`: copies of the files `chantier render --force` replaced, and the
+  skills deleted in the TUI. chantier never deletes or overwrites one.
 - `chantier.log`: problems from commands that must stay silent.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `chantier` | Opens the TUI. |
+| `chantier` | Opens the TUI in a terminal, and prints the chantier directory's path anywhere else, as [The TUI](#the-tui) describes. |
 | `chantier init` | Creates what is missing of the chantier directory, as [Creating it](#creating-it) describes, then renders and says what to trust in each harness. It never changes what the user has there, so running it again only puts back what is missing and renders. |
 | `chantier render [--force]` | Writes the rendered files from `chantier.toml`, as [Rendering](#rendering) describes. |
 | `chantier doctor` | Checks the layout, the rendered files, `chantier` on the `PATH`, the variables that secrets refer to, and trust, as [Checking it](#checking-it) describes, and says what to fix. Exits non-zero when something needs fixing. |
@@ -557,16 +558,76 @@ The TUI is a front end to the files and commands above; it does nothing they
 don't define. Its first version configures skills and instructions
 (DEC-11):
 
-- Lists the skills in `.agents/skills/`, with each one's name and
-  description from its `SKILL.md`.
+- Lists the skills in `.agents/skills/`.
 - Opens `AGENTS.md`, `CLAUDE.md`, or a skill's `SKILL.md` in the user's
-  editor (`$VISUAL`, then `$EDITOR`).
-- Creates a skill from a name and a description, as
-  `.agents/skills/<name>/SKILL.md`.
+  editor.
+- Creates a skill from a name and a description.
 - Deletes a skill, after the user confirms.
 
 MCP servers, harnesses and harness settings are changed in `chantier.toml`,
 followed by `chantier render`, until the TUI covers them.
+
+### Opening it
+
+`chantier` opens the TUI when its standard input and output are both a
+terminal. Otherwise it prints the chantier directory's path on standard output
+and nothing else, whether or not the directory exists, so a script can use it
+(DEC-32).
+
+When nothing is at that path, `chantier` offers to create the directory
+(DEC-33). If the user accepts, it does what `chantier init` does and lets the
+user read what that says, trust included, before it opens the TUI; if `init`
+fails, `chantier` fails the same way. If the user declines, it creates nothing
+and exits. When something other than a directory is there, a symbolic link that
+leads nowhere included, it fails and says so. A directory that is there but
+incomplete opens as it is: `chantier init` and `chantier doctor` are what
+complete and check it.
+
+### Opening a file
+
+The editor is `$VISUAL`, then `$EDITOR`, then `vi` (DEC-34); an empty variable
+counts as unset. The value is a shell command that may have arguments, such as
+`code --wait`, and gets the file's path as its last one. The editor takes over
+the terminal, and the TUI shows the files as they are once it exits.
+
+When `AGENTS.md` or `CLAUDE.md` is missing, the TUI opens nothing and names
+`chantier init`, which creates it with what it needs to hold.
+
+### Listing skills
+
+A skill is a folder in `.agents/skills/`, or a symbolic link to one, and is
+shown with the name and description from its `SKILL.md`. One whose `SKILL.md`
+is missing, can't be read or lacks either is still listed, by its folder's name,
+with what is wrong. What a `SKILL.md` says is shown without control characters.
+
+### Creating a skill
+
+The TUI creates `.agents/skills/<name>/SKILL.md`, holding the name and the
+description as its front matter, then opens it in the editor for the user to
+write the instructions (DEC-36).
+
+- The name follows the [Agent Skills
+  standard](https://agentskills.io/specification) (DEC-35): 1 to 64 lowercase
+  letters (`a` to `z`), digits and hyphens, with no hyphen at either end and no
+  two in a row. The description has 1 to 1024 characters, as the standard says.
+  The TUI refuses anything else and says why. Skills that are already there
+  aren't held to this.
+- When anything in `.agents/skills/` has the name already, the TUI refuses it
+  and changes nothing.
+- `SKILL.md` is created whole or not at all, and `.agents/skills/` is created
+  when it is missing.
+
+### Deleting a skill
+
+Once the user confirms, the TUI moves the skill's whole folder to a new folder in
+`backups/` in the [state directory](#state), and says where it is (DEC-37). The
+skill leaves `.agents/skills/` only once all of it is in `backups/`: if that
+fails, it stays as it was. For a skill that is a symbolic link, the TUI removes
+only the link, says where it led, and leaves what it leads to alone.
+
+The TUI creates and deletes nothing when `.agents/` is a symbolic link or isn't
+a directory, as for a render (DEC-17). `.agents/skills/` may itself be a link to
+a folder.
 
 ## Reserved names
 

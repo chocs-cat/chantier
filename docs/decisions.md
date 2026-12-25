@@ -382,3 +382,59 @@ whichever came last, as the spec first said, was simpler, but would have hidden
 names that users chose. Added 2026-12-23 in #45.
 
 *Where:* `docs/spec.md` (Listing sessions), `internal/sessions`.
+
+## DEC-32: `chantier` alone prints the directory's path outside a terminal (2026-12)
+
+In a terminal `chantier` opens the TUI; when its input or output isn't one, it
+prints the chantier directory's path, as it did before there was a TUI. Failing
+there and adding a `chantier path` command would have given each command one
+meaning, but broken scripts that use the path today; having both would have
+added a command for something the TUI shows. Added 2026-12-25.
+
+*Where:* `docs/spec.md` (The TUI, Commands).
+
+## DEC-33: `chantier` offers to create a missing directory (2026-12)
+
+When there is no chantier directory, `chantier` in a terminal asks whether to
+create it, and on a yes does what `chantier init` does before it opens the TUI.
+Naming `chantier init` and stopping was simpler and kept creating the directory
+to one command, but made a first use take a step more. Added 2026-12-25.
+
+*Where:* `docs/spec.md` (The TUI).
+
+## DEC-34: The TUI falls back to `vi` (2026-12)
+
+With neither `$VISUAL` nor `$EDITOR` set, the TUI opens files in `vi`, as git
+does. Opening nothing and asking for `$EDITOR` would have spared users who
+don't know `vi`, but left the TUI unable to edit until they set it. Added
+2026-12-25.
+
+*Where:* `docs/spec.md` (The TUI).
+
+## DEC-35: New skills are named by the Agent Skills standard (2026-12)
+
+The TUI creates a skill only under a name the standard allows, and refuses any
+other with the reason. Converting a name (`My Skill` to `my-skill`) was
+friendlier, but gives a skill a name the user didn't type; allowing any folder
+name, since Claude Code is looser than the standard, could give a skill that
+another harness ignores. Added 2026-12-25.
+
+*Where:* `docs/spec.md` (The TUI).
+
+## DEC-36: A new skill opens in the editor (2026-12)
+
+After it creates a skill, the TUI opens its `SKILL.md`, which has a name and a
+description but no instructions yet. Going back to the list was quicker for
+creating several, but left each skill unfinished. Added 2026-12-25.
+
+*Where:* `docs/spec.md` (The TUI).
+
+## DEC-37: A skill deleted in the TUI is kept in `backups/` (2026-12)
+
+Deleting moves the skill to `backups/` in the state directory, where
+`chantier render --force` puts what it replaces (DEC-12). chantier never
+commits (DEC-9), so git may not have the skill, and deleting it for good would
+have left the confirmation as the only safeguard. The cost is that deleted
+skills stay there until the user clears them. Added 2026-12-25.
+
+*Where:* `docs/spec.md` (The TUI, State).
