@@ -3,7 +3,14 @@
 package tui
 
 import (
+	"errors"
 	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"unicode"
 
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
@@ -11,6 +18,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/chocs-cat/chantier/internal/home"
 	"github.com/chocs-cat/chantier/internal/sessions"
 	"github.com/chocs-cat/chantier/internal/skills"
 )
@@ -22,9 +30,24 @@ func Run(dir string, stdin io.Reader, stdout io.Writer) error {
 	return err
 }
 
+// The keys the TUI adds to the list's.
+var (
+	openKey         = key.NewBinding(key.WithKeys("enter"), key.WithHelp("↵", "open"))
+	instructionsKey = key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "AGENTS.md"))
+	claudeKey       = key.NewBinding(key.WithKeys("c"), key.WithHelp("c", "CLAUDE.md"))
+)
+
 type model struct {
 	dir  string
 	list list.Model
+	// edit opens a file in the user's editor and ends in an editedMsg. It is a
+	// field for the tests, which have no terminal to hand over.
+	edit func(path string) tea.Cmd
+	// notice is shown under the list until the next key.
+	notice string
+	// keep is the path of the skill to select again once the filter has gone
+	// over skills that were read again.
+	keep string
 	// failure says why the skills can't be read, or is empty.
 	failure string
 	// ready is set once the skills have been read, so that the first screen
@@ -58,7 +81,13 @@ func newModel(dir string) model {
 	l.SetStatusBarItemName("skill", "skills")
 	// Not esc too, as by default: it also leaves the filter.
 	l.KeyMap.Quit = key.NewBinding(key.WithKeys("q"), key.WithHelp("q", "quit"))
-	return model{dir: dir, list: l}
+	// Short enough for all of the help to fit in 80 columns.
+	l.KeyMap.CursorUp.SetHelp("↑", "up")
+	l.KeyMap.CursorDown.SetHelp("↓", "down")
+	l.KeyMap.Filter.SetHelp("/", "find")
+	keys := func() []key.Binding { return []key.Binding{openKey, instructionsKey, claudeKey} }
+	l.AdditionalShortHelpKeys, l.AdditionalFullHelpKeys = keys, keys
+	return model{dir: dir, list: l, edit: edit}
 }
 
 func (m model) Init() tea.Cmd {
@@ -74,21 +103,85 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-		m.list.SetSize(m.width, m.height)
+		m.layOut()
 		return m, nil
 	case tea.BackgroundColorMsg:
 		m.setColors(msg.IsDark())
 		return m, nil
 	case skillsMsg:
 		return m, m.show(msg)
+	case editedMsg:
+		if msg.err != nil {
+			m.notify(editorProblem(msg.err))
+		}
+		// Also when it failed: it may have saved something before that.
+		return m, m.readSkills
+	case tea.KeyPressMsg:
+		m.notify("")
+		if m.list.FilterState() == list.Filtering {
+			break // the keys are the filter's text
+		}
+		switch {
+		case key.Matches(msg, openKey):
+			if selected, ok := m.list.SelectedItem().(item); ok {
+				return m, m.edit(selected.Path)
+			}
+			return m, nil
+		case key.Matches(msg, instructionsKey):
+			return m, m.editInstructions("AGENTS.md")
+		case key.Matches(msg, claudeKey):
+			return m, m.editInstructions("CLAUDE.md")
+		}
 	}
 	var cmd tea.Cmd
 	m.list, cmd = m.list.Update(msg)
+	if _, ok := msg.(list.FilterMatchesMsg); ok && m.keep != "" {
+		m.selectSkill(m.keep)
+		m.keep = ""
+	}
 	return m, cmd
 }
 
-// show puts the skills in the list.
+// editInstructions opens the file with this name in the chantier directory.
+// When it is missing it opens nothing: an empty one wouldn't hold what
+// `chantier init` puts there.
+func (m *model) editInstructions(name string) tea.Cmd {
+	path := filepath.Join(m.dir, name)
+	if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
+		m.notify(name + " is missing. To create it, quit and run: " + home.Command(m.dir, "init"))
+		return nil
+	}
+	return m.edit(path)
+}
+
+// notify shows the text under the list, or nothing when it is empty. It drops
+// what could act on the terminal, and keeps the rest as it is: the text may be
+// a command to copy.
+func (m *model) notify(text string) {
+	m.notice = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) {
+			return -1
+		}
+		return r
+	}, text)
+	m.layOut()
+}
+
+// layOut gives the list the screen, less the lines of the notice.
+func (m *model) layOut() {
+	height := m.height
+	if m.notice != "" {
+		height -= lipgloss.Height(m.message(m.notice))
+	}
+	m.list.SetSize(m.width, max(height, 0))
+}
+
+// show puts the skills in the list, with the same one selected as before.
 func (m *model) show(msg skillsMsg) tea.Cmd {
+	var selected string
+	if before, ok := m.list.SelectedItem().(item); ok {
+		selected = before.Path
+	}
 	m.ready = true
 	m.failure = ""
 	if msg.err != nil {
@@ -98,7 +191,24 @@ func (m *model) show(msg skillsMsg) tea.Cmd {
 	for i, skill := range msg.skills {
 		items[i] = item{skill}
 	}
-	return m.list.SetItems(items)
+	cmd := m.list.SetItems(items)
+	if m.list.IsFiltered() {
+		m.keep = selected // what matches the filter comes in a message
+	} else {
+		m.selectSkill(selected)
+	}
+	return cmd
+}
+
+// selectSkill selects the skill whose SKILL.md is at path or, when it is gone,
+// the one that took its place.
+func (m *model) selectSkill(path string) {
+	visible := m.list.VisibleItems()
+	index := slices.IndexFunc(visible, func(i list.Item) bool { return i.(item).Path == path })
+	if index < 0 {
+		index = max(0, min(m.list.Index(), len(visible)-1))
+	}
+	m.list.Select(index)
 }
 
 func (m *model) setColors(isDark bool) {
@@ -118,9 +228,11 @@ func (m model) View() tea.View {
 		view.SetContent(lipgloss.JoinVertical(
 			lipgloss.Left,
 			m.list.Styles.TitleBar.Render(m.list.Styles.Title.Render(m.list.Title)),
-			m.message(m.failure),
+			m.message(strings.TrimSpace(m.failure+"\n\n"+m.notice)),
 			m.list.Styles.HelpStyle.Render(m.list.Help.View(m.list)),
 		))
+	case m.notice != "":
+		view.SetContent(lipgloss.JoinVertical(lipgloss.Left, m.list.View(), m.message(m.notice)))
 	default:
 		view.SetContent(m.list.View())
 	}

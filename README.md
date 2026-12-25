@@ -9,8 +9,9 @@ session's instructions, tools and history to the directory it starts in;
 chantier gives the sessions with no obvious place to start a directory of
 their own, configured with the instructions, skills, plugins and MCP servers
 they should have. It is a short [spec](docs/spec.md), a command that sets the
-directory up, checks it, and lists and resumes its sessions, and in time a TUI
-to configure it and an agent plugin that follows the spec.
+directory up, checks it, and lists and resumes its sessions, a TUI that shows
+its skills and opens its files, and in time an agent plugin that follows the
+spec.
 
 ## Install
 
@@ -62,14 +63,43 @@ you can run it again, or in a directory you started by hand. It never commits:
 that is up to you.
 
 Set `CHANTIER_HOME` to an absolute path to keep the directory somewhere other
-than `~/.chantier`, or pass `--dir <path>` for one run. `chantier` alone prints
-where it is.
+than `~/.chantier`, or pass `--dir <path>` for one run.
+
+### Open it
+
+`chantier` alone, in a terminal, opens a TUI that lists the skills in the
+directory, each with its description or with what is wrong with its `SKILL.md`.
+When there is no directory yet, it offers to create it, as `chantier init` does.
+
+| Key | What it does |
+|---|---|
+| `↑` `↓` | Selects a skill |
+| `Enter` | Opens the selected skill's `SKILL.md` |
+| `a` | Opens `AGENTS.md` |
+| `c` | Opens `CLAUDE.md` |
+| `/` | Finds a skill by its name |
+| `?` | Shows every key |
+| `q` | Quits |
+
+Files open in your editor: `$VISUAL`, then `$EDITOR`, then `vi`. Either variable
+can have arguments, such as `code --wait`.
+
+In a script, where its input or output isn't a terminal, `chantier` prints the
+directory's path instead, whether or not the directory exists:
+
+```bash
+cd "$(chantier)"
+```
 
 ### Configure it
 
+`chantier` opens the first three in your editor (see [Open it](#open-it)); edit
+`chantier.toml` yourself.
+
 - `AGENTS.md` holds the instructions every session there gets. Lines for Claude
   Code alone go in `CLAUDE.md`, after its `@AGENTS.md`.
-- Skills go in `.agents/skills/<name>/SKILL.md`.
+- Skills go in `.agents/skills/<name>/SKILL.md`. Create a new one's folder
+  yourself; it needs a `name` and a `description` in the front matter.
 - `chantier.toml` declares the MCP servers, and any settings of your own, once
   for every harness:
 
