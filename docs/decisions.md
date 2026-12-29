@@ -438,3 +438,70 @@ have left the confirmation as the only safeguard. The cost is that deleted
 skills stay there until the user clears them. Added 2026-12-25.
 
 *Where:* `docs/spec.md` (The TUI, State).
+
+## DEC-38: The agent plugin takes notes for chantier from any session (2026-12)
+
+The plugin's first version has one skill, which drafts a note from the session
+it is used in and saves it to the chantier directory once the user confirms it.
+Letting an agent change chantier's configuration or find past sessions from
+anywhere was the wider alternative, and a plugin only for sessions inside the
+chantier directory the narrower one: its `AGENTS.md` already covers those.
+Reading past sessions is left for later (#65). Saving without asking would have
+been quicker, but a note is written by the agent and later starts a session.
+Added 2026-12-29.
+
+*Where:* `docs/spec.md` (The plugin).
+
+## DEC-39: Notes are files in `notes/`, which git doesn't ignore (2026-12)
+
+A note is a Markdown file of the user's in the chantier directory, like a
+skill, so agents there and any editor can read it. Keeping notes in the state
+directory (DEC-4) would have hidden them from the sessions meant to pick them
+up. Ignoring `notes/` would have kept the context of private projects from
+being committed by mistake, but also kept notes out of the user's own backup
+and sync. The cost is that a user who pushes the directory has to mind what the
+notes say. Added 2026-12-29.
+
+*Where:* `docs/spec.md` (Notes).
+
+## DEC-40: The TUI starts a session from a note (2026-12)
+
+The user picks a note and a harness, and the TUI starts a session in the
+chantier directory on it. Only listing and opening notes was less to build, but
+left the user to start the session and point it at the note by hand. Added
+2026-12-29.
+
+*Where:* `docs/spec.md` (Starting a session from a note, The notes tab).
+
+## DEC-41: A finished note is deleted (2026-12)
+
+There is no "done" state: the list holds what is still waiting, and a deleted
+note goes to `backups/`, as a deleted skill does (DEC-37). Marking notes done
+and hiding them would have kept a history, for one more state to manage. Added
+2026-12-29.
+
+*Where:* `docs/spec.md` (The notes tab, State).
+
+## DEC-42: The agent plugin ships in the `chantier` command (2026-12)
+
+`chantier plugin install` writes the plugin's files to a folder and installs
+them from there into Claude Code, Codex and Antigravity, with each harness's
+own commands. Making the repository a plugin marketplace needed almost no code,
+but its skill could describe commands the installed chantier doesn't have;
+offering both would have meant two ways to maintain, and two copies for a user
+of both. Leaving Antigravity out was considered, but one folder works in all
+three. Added 2026-12-29.
+
+*Where:* `docs/spec.md` (Installing it).
+
+## DEC-43: The TUI offers the plugin and refreshes it (2026-12)
+
+The TUI asks whether to install the plugin where it is missing, and brings an
+older one up to date without asking. Leaving both to a command the user runs,
+with `chantier doctor` pointing to it, was simpler, but let the skill go stale
+after an upgrade. "Don't ask again" is saved in `chantier.toml`, as `offer =
+false` in `[plugin]`, the only change chantier makes to that file itself: in
+the state directory the choice would have been hidden, and made again on each
+machine. Added 2026-12-29.
+
+*Where:* `docs/spec.md` (Offering and refreshing it, chantier.toml).

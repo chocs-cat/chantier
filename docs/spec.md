@@ -19,7 +19,7 @@ treat as a project. It supplies the instructions, context, skills, plugins
 and MCP servers to use for sessions with no obvious place to start, and the
 user configures what it supplies. chantier also keeps an index of the
 sessions started there, across harnesses, so any of them can be found and
-resumed.
+resumed, and holds notes taken in sessions anywhere else, to pick up later.
 
 ## The directory
 
@@ -64,6 +64,7 @@ It holds three kinds of file (DEC-2):
 ├── chantier.toml                 chantier's manifest                  chantier
 ├── AGENTS.md                     instructions                         native
 ├── CLAUDE.md                     `@AGENTS.md`, then Claude-only lines native
+├── notes/*.md                    notes to pick up later               native
 ├── .agents/
 │   ├── skills/<name>/SKILL.md    skills                               native
 │   ├── rules/*.md                Antigravity rules                    native
@@ -271,6 +272,9 @@ model_reasoning_effort = "high"
   header.
 - `cwd` is the directory the command runs in: an absolute path, or one
   relative to the chantier directory.
+- `offer` in a `[plugin]` table, `true` when left out, says whether the TUI
+  offers chantier's agent plugin, as [Offering and refreshing
+  it](#offering-and-refreshing-it) describes. It changes no rendered file.
 - An environment variable's name has only letters, digits and underscores,
   and doesn't start with a digit.
 - A string is passed on as it is, so every harness must read it the same way:
@@ -436,6 +440,140 @@ names it. A session that is gone is found too, and its harness is asked to
 resume it: a harness may have moved a transcript, and it says so itself when it
 can't find the session.
 
+## Notes
+
+A note is something to come back to, taken in a session anywhere and picked up
+later in the chantier directory. Each is a Markdown file directly in `notes/`
+there (DEC-39), a native file: the user can write, edit and delete notes with
+any tool, and chantier never rewrites one. `notes/` may be a symbolic link to a
+folder. Sessions started in the chantier directory can read them, so a note
+never holds a secret (DEC-5). git doesn't ignore them: whether to commit them,
+and where that is pushed, is the user's call, as for the rest of the directory.
+
+A note chantier writes starts with YAML front matter:
+
+| Field | Value |
+|---|---|
+| `subject` | What the note is about, on one line. |
+| `created` | When it was added (RFC 3339). |
+| `dir` | The absolute path of the directory it was added from. |
+| `harness`, `session` | The harness, by its name in `chantier.toml`, and the id of the session it was added from. Both are left out when chantier can't tell. |
+
+The rest of the file is the note itself. Every field is optional to a reader: a
+note without a `subject` goes by its file's name, and one without `created` by
+the time the file last changed. A field a reader doesn't know is ignored. A
+file's name carries no meaning beyond that.
+
+### Adding a note
+
+`chantier notes add --subject <subject>` reads the note from standard input,
+writes it to a new file in `notes/`, and prints the file's path. The file is
+readable only by the user, is created whole or not at all, and never replaces
+another: two notes with the same subject are two files. `notes/` is created
+when it is missing.
+
+The subject is one line of 1 to 200 characters. The command fails, and writes
+nothing, on any other subject, on an empty note, when there is no chantier
+directory (it names `chantier init`), and when `notes` is something other than
+a folder.
+
+The session comes from the variable that the harness sets for the commands it
+runs: `CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID` or
+`ANTIGRAVITY_CONVERSATION_ID`. When several are set, because one harness was
+started from another, chantier can't tell and leaves the session out.
+
+### Starting a session from a note
+
+The TUI starts a session from a note (DEC-40), in a harness the user chooses
+among those enabled in `chantier.toml` whose command is on the `PATH`. The
+session starts in the chantier directory, with a first message that gives the
+note's subject and its file's path, and asks the agent to read the file and
+pick it up:
+
+| Harness | Command |
+|---|---|
+| Claude Code | `claude <message>` |
+| Codex | `codex <message>` |
+| Antigravity | `agy -i <message>` |
+
+So a note can be of any length, nothing of it but its subject is on a command
+line, and the session is listed under that subject until it has a title. It is
+indexed like any other (see [Sessions](#sessions)). Starting it changes nothing
+in the note, which stays until the user deletes it.
+
+## The plugin
+
+chantier's agent plugin brings chantier to sessions started in any other
+directory. It is installed for the user, so every session has it, in Claude
+Code, Codex and Antigravity. Its first version has one skill, `note`, for
+taking a note (DEC-38): `/chantier:note` in Claude Code, `$chantier:note` in
+Codex.
+
+- The agent takes a note only when the user asks for one, by the skill's name
+  or in their own words.
+- The user may give a subject, and the note's content. Without a subject, the
+  agent proposes one.
+- The note holds what the user gave, what the session is about, and more detail
+  on its last turns, as far as they bear on the subject. It has to make sense
+  to someone who hasn't seen the session.
+- The agent shows the user the subject and the whole note, and saves it only
+  once they confirm. After a change, it shows the note and asks again.
+- It leaves out the value of any secret.
+- It saves with `chantier notes add`, and in no other way. When `chantier`
+  isn't on the `PATH`, or there is no chantier directory, it says so and how to
+  fix it, and saves the note nowhere else.
+
+### Installing it
+
+The plugin ships inside the `chantier` command (DEC-42), so its skill always
+describes the chantier it came with, and its version is chantier's. chantier
+writes it to `$XDG_DATA_HOME/chantier/plugin`, or
+`~/.local/share/chantier/plugin` when `XDG_DATA_HOME` is unset, empty or not an
+absolute path, on macOS too. That one folder is a plugin that all three
+harnesses accept, and a marketplace named `chantier` that holds it. chantier
+installs it from there with each harness's own commands, and never edits a
+harness's settings itself:
+
+| Harness | Installed with |
+|---|---|
+| Claude Code | `claude plugin marketplace add <folder>`, `claude plugin install chantier@chantier` |
+| Codex | `codex plugin marketplace add <folder>`, `codex plugin add chantier@chantier` |
+| Antigravity | `agy plugin install <folder>` |
+
+`chantier plugin install [<harness>…]` installs the plugin or updates it, and
+never asks. Without a harness, it covers each one enabled in `chantier.toml`
+whose command is on the `PATH`, or each supported one on the `PATH` when there
+is no chantier directory. A harness that is named must be on the `PATH`. A
+failure in one harness doesn't stop the others, and the command then exits with
+status 1.
+
+`chantier plugin` says, for each harness, whether the plugin is installed and
+in which version, and changes nothing. To remove the plugin, the user uses the
+harness's own command.
+
+### Offering and refreshing it
+
+When the TUI starts, it looks for the plugin in the harnesses that `chantier
+plugin install` would cover (DEC-43), without holding up the rest of the TUI.
+
+- **Missing** in some: it offers to install it, in one question for all of
+  them. The user can accept, decline until the next start, or decline for good,
+  which sets `offer = false` in `[plugin]` in `chantier.toml`. With that, the
+  TUI doesn't ask, and `chantier plugin install` still works.
+- **Older** than this chantier: it refreshes it without asking, whatever
+  `offer` says, since the user agreed to the plugin when it was installed. It
+  never replaces a newer one, and a development build refreshes nothing, so two
+  chantiers on one machine don't keep replacing each other's.
+- **Turned off** by the user, or installed under the same name from somewhere
+  else: it leaves it alone, and doesn't offer.
+
+To save that choice, chantier only adds lines to `chantier.toml`: everything
+that was there, comments included, stays as it is, and a symbolic link stays a
+link. When it can't add them safely, it changes nothing and says what to add.
+Without a `chantier.toml` it can read, the TUI neither offers nor refreshes.
+
+When a harness's command fails, the TUI says so in one line and goes on.
+
 ## Trust
 
 Claude Code asks before it works in a new folder, and Codex and Antigravity
@@ -533,8 +671,12 @@ the user, since it says what they worked on.
 - `render.lock`: an empty file, there only to be locked.
 - `sessions.jsonl`: the session index.
 - `backups/`: copies of the files `chantier render --force` replaced, and the
-  skills deleted in the TUI. chantier never deletes or overwrites one.
+  skills and notes deleted in the TUI. chantier never deletes or overwrites
+  one.
 - `chantier.log`: problems from commands that must stay silent.
+
+The agent plugin's files aren't state: they are in a folder of their own (see
+[Installing it](#installing-it)).
 
 ## Commands
 
@@ -546,6 +688,9 @@ the user, since it says what they worked on.
 | `chantier doctor` | Checks the layout, the rendered files, `chantier` on the `PATH`, the variables that secrets refer to, and trust, as [Checking it](#checking-it) describes, and says what to fix. Exits non-zero when something needs fixing. |
 | `chantier sessions [--all] [--json]` | Lists the directory's indexed sessions, newest first, as [Listing sessions](#listing-sessions) describes. |
 | `chantier sessions resume <id>` | Resumes a session in the chantier directory with its harness's resume command, as [Resuming a session](#resuming-a-session) describes. A unique prefix of the id is enough. |
+| `chantier notes add --subject <subject>` | Adds the note on standard input to the chantier directory and prints its path, as [Adding a note](#adding-a-note) describes. |
+| `chantier plugin` | Says in which harnesses chantier's agent plugin is installed, and in which version, as [Installing it](#installing-it) describes. |
+| `chantier plugin install [<harness>…]` | Installs or updates the plugin, as [Installing it](#installing-it) describes. |
 | `chantier --version` | Prints `chantier` and its version, such as `chantier 0.2.0`, and exits. |
 
 Rendered files call two more, which aren't for users to run:
@@ -555,14 +700,17 @@ Rendered files call two more, which aren't for users to run:
 ## The TUI
 
 The TUI is a front end to the files and commands above; it does nothing they
-don't define. Its first version configures skills and instructions
-(DEC-11):
+don't define. It covers skills and instructions (DEC-11), and notes, in a tab
+of their own:
 
-- Lists the skills in `.agents/skills/`.
-- Opens `AGENTS.md`, `CLAUDE.md`, or a skill's `SKILL.md` in the user's
+- Lists the skills in `.agents/skills/`, and the notes in `notes/`.
+- Opens `AGENTS.md`, `CLAUDE.md`, a skill's `SKILL.md` or a note in the user's
   editor.
 - Creates a skill from a name and a description.
-- Deletes a skill, after the user confirms.
+- Starts a session from a note.
+- Deletes a skill or a note, after the user confirms.
+- Offers chantier's agent plugin, and refreshes it (see [Offering and
+  refreshing it](#offering-and-refreshing-it)).
 
 MCP servers, harnesses and harness settings are changed in `chantier.toml`,
 followed by `chantier render`, until the TUI covers them.
@@ -637,6 +785,24 @@ only the removal fails, the TUI says so, and the copy stays in `backups/`.
 The TUI creates and deletes nothing when `.agents/` is a symbolic link or isn't
 a directory, as for a render (DEC-17). `.agents/skills/` may itself be a link to
 a folder.
+
+### The notes tab
+
+The tab lists every `.md` file in `notes/`, newest first, each with its
+subject, when it was added and the directory it came from, without control
+characters. A note that can't be read is still listed, by its file's name, with
+what is wrong.
+
+Starting a session from a note works as [Starting a session from a
+note](#starting-a-session-from-a-note) describes. The harness takes over the
+terminal, and the TUI comes back when it exits, with the notes as they are
+then. When no enabled harness is on the `PATH`, or `chantier.toml` has an error,
+the TUI starts nothing and says why.
+
+A note is deleted when the user is done with it; there is no other state to
+keep (DEC-41). Once they confirm, it moves to `backups/` by the rules in
+[Deleting a skill](#deleting-a-skill), those for a symbolic link and for what
+`chantier` prints on quitting included.
 
 ## Reserved names
 
