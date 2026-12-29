@@ -246,10 +246,6 @@ bearer = { env = "FIGMA_TOKEN" }
 # Only for these harnesses; every enabled harness when left out.
 only = ["claude-code", "codex"]
 
-[plugin]
-# Let the TUI offer chantier's agent plugin where it is missing (the default).
-offer = true
-
 # Copied into .claude/settings.json.
 [harnesses.claude-code.settings]
 permissions = { allow = ["Bash(git status:*)"] }
@@ -276,9 +272,9 @@ model_reasoning_effort = "high"
   header.
 - `cwd` is the directory the command runs in: an absolute path, or one
   relative to the chantier directory.
-- `offer` in `[plugin]` only says whether the TUI asks, as
-  [Offering and refreshing it](#offering-and-refreshing-it) describes. It
-  changes no rendered file.
+- `offer` in a `[plugin]` table, `true` when left out, says whether the TUI
+  offers chantier's agent plugin, as [Offering and refreshing
+  it](#offering-and-refreshing-it) describes. It changes no rendered file.
 - An environment variable's name has only letters, digits and underscores,
   and doesn't start with a digit.
 - A string is passed on as it is, so every harness must read it the same way:
