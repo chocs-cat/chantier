@@ -1,6 +1,8 @@
 // Package harness names the agent harnesses chantier supports.
 package harness
 
+import "os"
+
 // The harnesses, by their names in chantier.toml.
 const (
 	ClaudeCode  = "claude-code"
@@ -27,4 +29,29 @@ func ResumeCommand(name, id string) ([]string, bool) {
 	default:
 		return nil, false
 	}
+}
+
+// sessionVariables are the variables that the harnesses set, for the commands
+// they run, to the id of the session.
+var sessionVariables = map[string]string{
+	ClaudeCode:  "CLAUDE_CODE_SESSION_ID",
+	Codex:       "CODEX_THREAD_ID",
+	Antigravity: "ANTIGRAVITY_CONVERSATION_ID",
+}
+
+// Session returns the harness that chantier is run from and the id of its
+// session. Both are empty when there is none, or when several say so: one was
+// started from another, and nothing tells which is the inner one.
+func Session() (name, id string) {
+	for harness, variable := range sessionVariables {
+		value := os.Getenv(variable)
+		switch {
+		case value == "":
+		case id != "":
+			return "", ""
+		default:
+			name, id = harness, value
+		}
+	}
+	return name, id
 }

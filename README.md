@@ -9,9 +9,9 @@ session's instructions, tools and history to the directory it starts in;
 chantier gives the sessions with no obvious place to start a directory of
 their own, configured with the instructions, skills, plugins and MCP servers
 they should have. It is a short [spec](docs/spec.md), a command that sets the
-directory up, checks it, and lists and resumes its sessions, a TUI that
-creates, edits and deletes its skills and opens its instructions, and in time an
-agent plugin that follows the spec.
+directory up, checks it, lists and resumes its sessions, and keeps notes to pick
+up there later, a TUI that creates, edits and deletes its skills and opens its
+instructions, and in time an agent plugin that follows the spec.
 
 ## Install
 
@@ -216,6 +216,26 @@ chantier sessions resume 6f0c
 ```
 
 When several sessions match, it lists them and starts nothing.
+
+### Keep a note
+
+`chantier notes add` keeps a note to pick up later in the chantier directory. Run
+it from any directory, with the note on standard input:
+
+```console
+$ echo "The retry in sync.go hides the first error." | chantier notes add --subject "Fix the sync retry"
+/Users/you/.chantier/notes/2026-12-29-fix-the-sync-retry.md
+```
+
+Each note is a Markdown file in `notes/`, with the subject, the time and the
+directory you were in at its top. Run by an agent in Claude Code, Codex or
+Antigravity, the command also records the session. Sessions you start in the
+chantier directory can read the notes. Edit or delete them as you like; you can
+also write one by hand, as any `.md` file in `notes/`.
+
+git doesn't ignore `notes/`. If you push the chantier directory somewhere, the
+notes you commit go with it, so mind what they say about private work, and never
+put a secret in one.
 
 `chantier --version` prints the version, such as `chantier 0.2.0`.
 
