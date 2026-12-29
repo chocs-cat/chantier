@@ -9,8 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"go.yaml.in/yaml/v3"
-
+	"github.com/chocs-cat/chantier/internal/frontmatter"
 	"github.com/chocs-cat/chantier/internal/sessions"
 )
 
@@ -107,17 +106,12 @@ func create(dir, name, description string) (string, error) {
 	return path, nil
 }
 
-// newFile returns a SKILL.md with nothing but its front matter. Encoding it
-// as YAML quotes what would otherwise read back as something else.
+// newFile returns a SKILL.md with nothing but its front matter.
 func newFile(name, description string) ([]byte, error) {
-	front, err := yaml.Marshal(struct {
+	return frontmatter.Join(struct {
 		Name        string `yaml:"name"`
 		Description string `yaml:"description"`
-	}{name, description})
-	if err != nil {
-		return nil, err
-	}
-	return []byte("---\n" + string(front) + "---\n\n"), nil
+	}{name, description}, "\n")
 }
 
 // checkAgents checks that nothing is created or deleted through a linked

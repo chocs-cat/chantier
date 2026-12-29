@@ -9,3 +9,7 @@ To change the MCP servers, hooks or harness settings used here, edit
 `chantier.toml`, then run `chantier --dir . render` from this directory. Don't
 edit the files it renders.
 Skills go in `.agents/skills/<name>/SKILL.md`.
+
+`notes/` holds the user's notes, taken in sessions elsewhere to pick up later,
+each a Markdown file. Read one when the user refers to it. Never put a secret in
+one.

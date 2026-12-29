@@ -88,9 +88,9 @@ Every entry but `chantier.toml` and the repository is optional. A file the
 layout doesn't list is the user's, and chantier leaves it alone.
 
 The `.gitignore` that `chantier init` writes ignores the rendered files, the
-harness files above, and `.chantier-*.tmp`, the temporary files a render that
-was cut short can leave beside the ones it was writing. It ignores nothing
-else (DEC-21).
+harness files above, and `.chantier-*.tmp`, the temporary files that chantier
+can leave beside the ones it was writing when it is cut short. It ignores
+nothing else (DEC-21).
 
 ### Creating it
 
