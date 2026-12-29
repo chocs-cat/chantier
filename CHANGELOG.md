@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/chocs-cat/chantier/compare/v0.5.0...v0.6.0) (2026-12-29)
+
+
+### Features
+
+* **notes:** add notes from any directory ([#68](https://github.com/chocs-cat/chantier/issues/68)) ([b47e930](https://github.com/chocs-cat/chantier/commit/b47e9307c0a1a9754633028097ab328f408930e7))
+
 ## [0.5.0](https://github.com/chocs-cat/chantier/compare/v0.4.0...v0.5.0) (2026-12-25)
 
 
