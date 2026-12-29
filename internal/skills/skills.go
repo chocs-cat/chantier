@@ -3,7 +3,6 @@
 package skills
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -13,6 +12,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/chocs-cat/chantier/internal/frontmatter"
 	"github.com/chocs-cat/chantier/internal/sessions"
 )
 
@@ -96,7 +96,7 @@ func read(path string) (name, description string, err error) {
 	if err != nil {
 		return "", "", unreadable(err)
 	}
-	front, ok := frontMatter(content)
+	front, _, ok := frontmatter.Split(content)
 	if !ok {
 		return "", "", errors.New(fileName + " doesn't start with front matter between two lines ---")
 	}
@@ -129,22 +129,4 @@ func unreadable(err error) error {
 		err = pathError.Err
 	}
 	return fmt.Errorf("%s can't be read: %w", fileName, err)
-}
-
-// frontMatter returns the YAML between a first line --- and the next one. The
-// first line stays, so that the lines an error names are the file's.
-func frontMatter(content []byte) ([]byte, bool) {
-	content = bytes.TrimPrefix(content, []byte("\ufeff"))
-	end := 0
-	for line := range bytes.Lines(content) {
-		isMark := string(bytes.TrimRight(line, " \t\r\n")) == "---"
-		switch {
-		case end == 0 && !isMark:
-			return nil, false
-		case end > 0 && isMark:
-			return content[:end], true
-		}
-		end += len(line)
-	}
-	return nil, false
 }
