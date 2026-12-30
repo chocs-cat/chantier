@@ -1,0 +1,14 @@
+{
+  "name": "chantier",
+  "owner": { "name": "chocs-cat" },
+  "metadata": {
+    "description": "The agent plugin that ships inside the chantier command."
+  },
+  "plugins": [
+    {
+      "name": "chantier",
+      "source": "./",
+      "description": "Take a note in any session, to pick up later in the chantier directory."
+    }
+  ]
+}
