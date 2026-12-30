@@ -128,7 +128,7 @@ func installLocked(ctx context.Context, folder, version string, names []string) 
 		return results, nil
 	}
 	for i, name := range names {
-		results[i] = install(ctx, name, folder, version, "")
+		results[i] = install(ctx, name, folder, version, noVersion)
 	}
 	return results, nil
 }
@@ -143,7 +143,7 @@ func install(ctx context.Context, name, folder, version, had string) Installed {
 		done.Err = done.Before.Err
 		return done
 	}
-	if name == harness.ClaudeCode && done.Before.Installed && done.Before.Elsewhere == "" && had != "" {
+	if name == harness.ClaudeCode && done.Before.Installed && done.Before.Elsewhere == "" && had != noVersion {
 		done.Before.Version = had
 	}
 	for _, args := range steps(done.Before, folder) {

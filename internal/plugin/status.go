@@ -59,7 +59,11 @@ func Look(ctx context.Context) ([]Status, error) {
 	if err != nil {
 		return nil, err
 	}
-	names := harness.Names()
+	return lookAt(ctx, harness.Names(), folder), nil
+}
+
+// lookAt returns the plugin's state in each of the harnesses, in their order.
+func lookAt(ctx context.Context, names []string, folder string) []Status {
 	all := make([]Status, len(names))
 	done := make(chan struct{})
 	for i, name := range names {
@@ -71,7 +75,7 @@ func Look(ctx context.Context) ([]Status, error) {
 	for range names {
 		<-done
 	}
-	return all, nil
+	return all
 }
 
 func look(ctx context.Context, name, folder string) Status {

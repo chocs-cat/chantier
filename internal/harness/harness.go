@@ -25,6 +25,16 @@ var commands = map[string]string{
 	Antigravity: "agy",
 }
 
+// titles are the harnesses' own names, for people.
+var titles = map[string]string{
+	ClaudeCode:  "Claude Code",
+	Codex:       "Codex",
+	Antigravity: "Antigravity",
+}
+
+// Title returns the name people know the harness by.
+func Title(name string) string { return titles[name] }
+
 // Find returns the path of the harness's command on the PATH, or false when it
 // isn't there.
 func Find(name string) (string, bool) {

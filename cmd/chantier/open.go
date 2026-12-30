@@ -57,7 +57,7 @@ func open(dirFlag string, stdin io.Reader, stdout, stderr io.Writer) int {
 			return 1
 		}
 	}
-	if err := runTUI(dir, stdin, stdout); err != nil {
+	if err := runTUI(dir, versionString(), stdin, stdout); err != nil {
 		printError(stderr, err)
 		return 1
 	}

@@ -207,18 +207,24 @@ func prune(folder string, keep map[string]bool) error {
 	return nil
 }
 
-// versionIn returns the version of the plugin in the folder, or nothing when
-// there is none that can be read.
+// noVersion is what versionIn returns when the folder has no manifest: chantier
+// never put a whole plugin there.
+const noVersion = ""
+
+// unknownVersion is what it returns for a manifest that doesn't say.
+const unknownVersion = "an unknown version"
+
+// versionIn returns the version of the plugin in the folder.
 func versionIn(folder string) string {
 	content, err := os.ReadFile(filepath.Join(folder, manifestName))
-	if err != nil {
-		return ""
+	if errors.Is(err, fs.ErrNotExist) {
+		return noVersion
 	}
 	var manifest struct {
 		Version string `json:"version"`
 	}
-	if json.Unmarshal(content, &manifest) != nil {
-		return ""
+	if err != nil || json.Unmarshal(content, &manifest) != nil || manifest.Version == "" {
+		return unknownVersion
 	}
 	return manifest.Version
 }

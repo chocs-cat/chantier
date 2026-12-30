@@ -24,21 +24,23 @@ import (
 )
 
 // Run shows the TUI for the chantier directory dir, an absolute path, until the
-// user quits, then prints what the user still has to do. Both streams are the
-// terminal.
-func Run(dir string, stdin io.Reader, stdout io.Writer) error {
-	return run(dir, stdin, stdout)
+// user quits, then prints what the user still has to do. version is this
+// chantier's, for its plugin. Both streams are the terminal.
+func Run(dir, version string, stdin io.Reader, stdout io.Writer) error {
+	return run(dir, version, stdin, stdout)
 }
 
-func run(dir string, stdin io.Reader, stdout io.Writer, options ...tea.ProgramOption) error {
+func run(dir, version string, stdin io.Reader, stdout io.Writer, options ...tea.ProgramOption) error {
 	options = append(options, tea.WithInput(stdin), tea.WithOutput(stdout))
-	last, err := tea.NewProgram(newModel(dir), options...).Run()
+	first := newModel(dir, version)
+	last, err := tea.NewProgram(first, options...).Run()
 	// Also after an error: only this says where what was deleted is.
 	if m, ok := last.(model); ok {
 		if _, printErr := io.WriteString(stdout, m.farewell()); err == nil {
 			err = printErr
 		}
 	}
+	first.jobs.finish(stdout)
 	return err
 }
 
@@ -54,8 +56,10 @@ var (
 )
 
 type model struct {
-	dir  string
-	tabs [tabCount]tab
+	dir string
+	// version is this chantier's.
+	version string
+	tabs    [tabCount]tab
 	// open is the index of the tab on the screen.
 	open int
 	// edit opens a file in the user's editor and ends in an editedMsg. It is a
@@ -74,6 +78,12 @@ type model struct {
 	deleted []trash.Deleted
 	// notice is shown under the list until the next key.
 	notice string
+	// jobs is what works on the plugin meanwhile, and reports the lines it has
+	// for the user that aren't in the notice yet.
+	jobs    *jobs
+	reports []string
+	// broken are the harnesses that can't load the plugin they have.
+	broken []string
 	// missing names the files the user wanted to open that weren't there.
 	missing []string
 	// created is the path of a new skill, to select once the skills are read
@@ -94,10 +104,12 @@ type filesMsg struct {
 	notesErr  error
 }
 
-func newModel(dir string) model {
+func newModel(dir, version string) model {
 	common := []key.Binding{instructionsKey, claudeKey, tabKey}
 	return model{
-		dir: dir,
+		dir:     dir,
+		version: version,
+		jobs:    newJobs(),
 		tabs: [tabCount]tab{
 			skillsTab: newTab(dir, "skill", "skills", []key.Binding{openKey, newKey, deleteKey}, common),
 			notesTab:  newTab(dir, "note", "notes", []key.Binding{openKey, sessionKey, deleteKey}, common),
@@ -112,7 +124,7 @@ func newModel(dir string) model {
 func (m *model) tab() *tab { return &m.tabs[m.open] }
 
 func (m model) Init() tea.Cmd {
-	return tea.Batch(m.reload, tea.RequestBackgroundColor)
+	return tea.Batch(m.reload, tea.RequestBackgroundColor, m.refreshPlugin())
 }
 
 func (m model) read() filesMsg {
@@ -126,6 +138,16 @@ func (m model) read() filesMsg {
 func (m model) reload() tea.Msg { return m.read() }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	next, cmd := m.update(msg)
+	m = next.(model)
+	if len(m.reports) > 0 && m.idle() {
+		m.notify(strings.TrimPrefix(m.notice+"\n"+strings.Join(m.reports, "\n"), "\n"))
+		m.reports = nil
+	}
+	return m, cmd
+}
+
+func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
@@ -149,6 +171,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.notify(sessionProblem(msg))
 		}
 		return m, m.reload
+	case refreshedMsg:
+		m.showRefreshed(msg)
+		return m, nil
 	case tea.PasteMsg:
 		if m.form != nil {
 			return m.updateForm(msg)
@@ -164,7 +189,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.updateChoice(msg)
 		}
 		m.notify("")
-		if m.tab().list.FilterState() == list.Filtering {
+		if m.typesFilter() {
 			break // the keys are the filter's text
 		}
 		switch {
@@ -204,6 +229,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, tea.Batch(formCmd, from(m.open, m.tab().update(msg)))
 }
 
+// typesFilter says whether the keys are the text of the open list's filter.
+func (m model) typesFilter() bool { return m.tabs[m.open].list.FilterState() == list.Filtering }
+
 // editNote opens the note unless it is gone or can't be opened.
 func (m *model) editNote(note notes.Entry) tea.Cmd {
 	if err := note.CheckFile(); err != nil {
@@ -236,7 +264,7 @@ func (m model) lacks(name string) bool {
 
 // farewell returns what to print once the TUI has left the screen, or nothing.
 func (m model) farewell() string {
-	parts := []string{m.whereabouts(), m.advice()}
+	parts := []string{m.whereabouts(), m.advice(), m.repair()}
 	return strings.Join(slices.DeleteFunc(parts, func(part string) bool { return part == "" }), "\n")
 }
 
