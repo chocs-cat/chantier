@@ -1,8 +1,8 @@
 // Command chantier manages the chantier directory. It opens the TUI,
 // or prints where the directory is, creates it, renders the files harnesses
 // read there, checks that it works, lists and resumes the sessions started
-// there, keeps notes, records sessions for the harnesses' session hooks, and
-// launches MCP servers for them.
+// there, keeps notes, installs chantier's agent plugin, records sessions for the
+// harnesses' session hooks, and launches MCP servers for them.
 package main
 
 import (
@@ -80,6 +80,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return listSessions(*dir, command[1:], stdout, stderr)
 	case len(command) >= 2 && command[0] == "notes" && command[1] == "add":
 		return addNote(*dir, command[2:], stdin, stdout, stderr)
+	case len(command) >= 2 && command[0] == "plugin" && command[1] == "install":
+		return installPlugin(*dir, command[2:], stdout, stderr)
 	case len(command) == 3 && command[0] == "mcp" && command[1] == "exec":
 		if err := launchServer(*dir, command[2]); err != nil {
 			_, _ = fmt.Fprintln(stderr, "chantier:", err)

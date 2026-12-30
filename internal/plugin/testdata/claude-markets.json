@@ -1,0 +1,8 @@
+[
+  {
+    "name": "chantier",
+    "source": "directory",
+    "path": "{{source}}",
+    "installLocation": "{{source}}"
+  }
+]

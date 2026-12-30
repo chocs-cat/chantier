@@ -6,8 +6,9 @@ through `CLAUDE.md`'s `@AGENTS.md` import.
 chantier gives AI agent sessions that belong to no one project a predictable
 directory to start in, `~/.chantier`, which supplies the instructions, skills,
 plugins and MCP servers configured for such sessions. The repo holds the spec
-(`docs/spec.md`), a Go TUI (Bubble Tea) that configures the directory, and
-later an agent plugin that follows the spec. README.md covers usage.
+(`docs/spec.md`), a Go command with a TUI (Bubble Tea) that configures the
+directory, and the agent plugin that ships inside it
+(`internal/plugin/files/`). README.md covers usage.
 
 ## Before you start
 
@@ -41,7 +42,7 @@ later an agent plugin that follows the spec. README.md covers usage.
 - golangci-lint is pinned as a `go.mod` tool; run it with `go tool
   golangci-lint`, not a globally installed copy.
 - `.agents/skills/` holds skills for developing chantier. The agent plugin
-  chantier ships is product code and goes in a folder of its own.
+  chantier ships is product code, in `internal/plugin/files/`.
 
 ## Releases
 

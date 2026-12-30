@@ -1,0 +1,22 @@
+[
+  {
+    "id": "chantier@chantier",
+    "version": "{{version}}",
+    "scope": "user",
+    "enabled": "{{enabled}}",
+    "installPath": "/home/me/.claude/plugins/cache/chantier/chantier/{{version}}",
+    "installedAt": "2026-12-30T02:45:24.996Z",
+    "lastUpdated": "2026-12-30T02:45:24.996Z",
+    "errors": [
+      "Marketplace chantier failed to load: cache-miss"
+    ],
+    "errorDetails": [
+      {
+        "type": "marketplace-load-failed",
+        "marketplace": "chantier",
+        "cause": "load-failed"
+      }
+    ],
+    "projectEnabled": "{{enabled}}"
+  }
+]

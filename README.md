@@ -11,8 +11,8 @@ their own, configured with the instructions, skills, plugins and MCP servers
 they should have. It is a short [spec](docs/spec.md), a command that sets the
 directory up, checks it, lists and resumes its sessions, and keeps notes to pick
 up there later, a TUI that creates, edits and deletes its skills, opens and
-deletes its notes, starts sessions from them and opens its instructions, and in
-time an agent plugin that follows the spec.
+deletes its notes, starts sessions from them and opens its instructions, and an
+agent plugin that takes notes for it from a session in any other directory.
 
 ## Install
 
@@ -250,6 +250,33 @@ it goes by its file's name.
 git doesn't ignore `notes/`. If you push the chantier directory somewhere, the
 notes you commit go with it, so mind what they say about private work, and never
 put a secret in one.
+
+### Take a note from any session
+
+chantier comes with a plugin for Claude Code, Codex and Antigravity, so that you
+can ask for a note in any session, in any directory. Install it once:
+
+```console
+$ chantier plugin install
+Claude Code: installed 0.7.0
+Codex: installed 0.7.0
+Sessions you start from now on have it.
+```
+
+Then type `/chantier:note` in Claude Code or `$chantier:note` in Codex, with a
+subject and what to note if you like, or ask for a note in your own words. The
+agent writes it from the session, shows it to you, and saves it in the chantier
+directory once you confirm, with `chantier notes add`. `chantier` must be on the
+`PATH` your harness starts with. In Codex's sandbox, the agent asks for your
+approval to write outside the project.
+
+The plugin goes into each harness enabled in `chantier.toml` whose command is on
+your `PATH`, or into every one it finds there when you have no chantier directory
+yet. Name the harnesses to choose others: `chantier plugin install codex`. Run it
+again after you upgrade chantier. It then replaces the version that is there,
+turns the plugin on if you had turned it off, and takes the place of one from
+another marketplace named `chantier`. The plugin's files are in
+`~/.local/share/chantier/plugin/`.
 
 `chantier --version` prints the version, such as `chantier 0.2.0`.
 

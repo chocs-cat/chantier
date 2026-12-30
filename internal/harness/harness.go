@@ -1,7 +1,10 @@
 // Package harness names the agent harnesses chantier supports.
 package harness
 
-import "os"
+import (
+	"os"
+	"os/exec"
+)
 
 // The harnesses, by their names in chantier.toml.
 const (
@@ -13,6 +16,35 @@ const (
 // Names returns every supported harness, in the order the spec lists them.
 func Names() []string {
 	return []string{ClaudeCode, Codex, Antigravity}
+}
+
+// commands are what starts each harness.
+var commands = map[string]string{
+	ClaudeCode:  "claude",
+	Codex:       "codex",
+	Antigravity: "agy",
+}
+
+// Find returns the path of the harness's command on the PATH, or false when it
+// isn't there.
+func Find(name string) (string, bool) {
+	command, ok := commands[name]
+	if !ok {
+		return "", false
+	}
+	path, err := exec.LookPath(command)
+	return path, err == nil
+}
+
+// Found returns those of the harnesses whose command is on the PATH.
+func Found(names []string) []string {
+	var found []string
+	for _, name := range names {
+		if _, ok := Find(name); ok {
+			found = append(found, name)
+		}
+	}
+	return found
 }
 
 // ResumeCommand returns the command that resumes a session of the harness, as

@@ -1,0 +1,23 @@
+{
+  "installed": [],
+  "available": [
+    {
+      "pluginId": "chantier@chantier",
+      "name": "chantier",
+      "marketplaceName": "chantier",
+      "version": "{{version}}",
+      "installed": false,
+      "enabled": false,
+      "source": {
+        "source": "local",
+        "path": "{{source}}"
+      },
+      "marketplaceSource": {
+        "sourceType": "local",
+        "source": "{{source}}"
+      },
+      "installPolicy": "AVAILABLE",
+      "authPolicy": "ON_INSTALL"
+    }
+  ]
+}

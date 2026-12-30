@@ -1,0 +1,25 @@
+[
+  {
+    "id": "chantier@chantier",
+    "version": "0.0.1",
+    "scope": "user",
+    "enabled": "{{enabled}}",
+    "installPath": "/home/me/.claude/plugins/cache/chantier/chantier/0.0.1",
+    "readFromFolder": "{{source}}",
+    "folderVersion": "{{version}}",
+    "installedAt": "2026-12-30T02:44:15.576Z",
+    "lastUpdated": "2026-12-30T02:44:15.576Z",
+    "projectEnabled": "{{enabled}}"
+  },
+  {
+    "id": "cc-plugin-agents-md@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "hasUserConfig": true,
+    "displayName": "AGENTS.md",
+    "summary": "AGENTS.md as project instructions",
+    "category": "model-input",
+    "defaultEnabled": true
+  }
+]
