@@ -75,6 +75,7 @@ func TestResumeFindsTheDirectoryByAnyPath(t *testing.T) {
 
 func TestResumeWithSeveralMatches(t *testing.T) {
 	dir, index := listHome(t)
+	onPath(t) // a harness would replace the test process
 	put(t, index, indexLine(t, dir, "ab-one", map[string]string{"title": hostile})+
 		indexLine(t, dir, "ab-two", map[string]string{"harness": "codex", "transcript": "/deleted/two.jsonl"})+
 		indexLine(t, dir, "ab\x1b[2J\nthree", map[string]string{"harness": "co\x1bdex"})+
@@ -96,6 +97,7 @@ func TestResumeWithSeveralMatches(t *testing.T) {
 
 func TestResumeFailures(t *testing.T) {
 	dir, index := listHome(t)
+	onPath(t) // a harness would replace the test process
 	_, stderr := list(t, 1, "sessions", "resume", "a\x1b[2J")
 	contains(t, "without an index, the error", stderr, "no session", "`chantier sessions --all`")
 	if strings.Contains(stderr, "\x1b") {
