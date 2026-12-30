@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.0](https://github.com/chocs-cat/chantier/compare/v0.6.0...v0.7.0) (2026-12-30)
+
+
+### Features
+
+* **plugin:** take a note for chantier from any session ([#76](https://github.com/chocs-cat/chantier/issues/76)) ([68dbeb9](https://github.com/chocs-cat/chantier/commit/68dbeb942aa0defbba975a05955d64819a683d67)), refs [#40](https://github.com/chocs-cat/chantier/issues/40)
+* **tui:** list, open and delete notes ([#72](https://github.com/chocs-cat/chantier/issues/72)) ([36487cc](https://github.com/chocs-cat/chantier/commit/36487cc2f2119ea87ada83058e66bf8edb3c60db)), refs [#69](https://github.com/chocs-cat/chantier/issues/69)
+* **tui:** offer the agent plugin and keep it current ([#83](https://github.com/chocs-cat/chantier/issues/83)) ([2d1f2a9](https://github.com/chocs-cat/chantier/commit/2d1f2a91070703a5497210e2d364087940018d80)), refs [#40](https://github.com/chocs-cat/chantier/issues/40) [#78](https://github.com/chocs-cat/chantier/issues/78) [#79](https://github.com/chocs-cat/chantier/issues/79)
+* **tui:** start a session from a note ([#74](https://github.com/chocs-cat/chantier/issues/74)) ([7445aec](https://github.com/chocs-cat/chantier/commit/7445aecc5e14da7c7061c53a2456ca34b84d07cf)), refs [#51](https://github.com/chocs-cat/chantier/issues/51)
+
 ## [0.6.0](https://github.com/chocs-cat/chantier/compare/v0.5.0...v0.6.0) (2026-12-29)
 
 
