@@ -532,8 +532,11 @@ writes it to `$XDG_DATA_HOME/chantier/plugin`, or
 absolute path, on macOS too. That one folder is a plugin that all three
 harnesses accept, and a marketplace named `chantier` that holds it. It is
 chantier's own: writing it leaves the plugin's files there and nothing else.
-chantier installs the plugin from there with each harness's own commands, and
-never edits a harness's settings itself:
+One chantier at a time installs or refreshes the plugin: it holds an exclusive
+`flock` on `plugin.lock` in the [state directory](#state) from before it reads
+which version is there until it is done. chantier installs the plugin from its
+folder with each harness's own commands, and never edits a harness's settings
+itself:
 
 | Harness | Installed with |
 |---|---|
@@ -575,17 +578,27 @@ plugin install` would cover (DEC-43), without holding up the rest of the TUI.
   TUI doesn't ask, and `chantier plugin install` still works.
 - **Older** than this chantier: it refreshes it without asking, whatever
   `offer` says, since the user agreed to the plugin when it was installed. It
-  never replaces a newer one, and a development build refreshes nothing, so two
-  chantiers on one machine don't keep replacing each other's.
-- **Turned off** by the user, or installed under the same name from somewhere
-  else: it leaves it alone, and doesn't offer.
+  never replaces a newer one, and a development build, whose version isn't a
+  release's, refreshes nothing, so two chantiers on one machine don't keep
+  replacing each other's.
+- **Turned off** by the user, or from another marketplace named `chantier`, as
+  far as the harness tells: it leaves it alone, and doesn't offer. It doesn't
+  offer either where there is only such a marketplace, without the plugin.
 
-To save that choice, chantier only adds lines to `chantier.toml`: everything
+The harnesses share the plugin's folder, and Claude Code reads the plugin there,
+so installing it in one harness can change it in another. While the folder holds
+a newer version than this chantier's, the TUI neither offers nor refreshes. A
+version that can't be compared with this chantier's counts as newer, in the
+folder and in a harness.
+
+To save `offer = false`, chantier only adds lines to `chantier.toml`: everything
 that was there, comments included, stays as it is, and a symbolic link stays a
 link. When it can't add them safely, it changes nothing and says what to add.
 Without a `chantier.toml` it can read, the TUI neither offers nor refreshes.
 
-When a harness's command fails, the TUI says so in one line and goes on.
+When a harness's command fails, or a harness can't load the plugin it has, the
+TUI says so in one line and goes on. It doesn't repair such a plugin by itself:
+`chantier plugin install` does.
 
 ## Trust
 
@@ -682,6 +695,8 @@ the user, since it says what they worked on.
   before it reads the manifest until it is done, and replaces the record in one
   step (DEC-18).
 - `render.lock`: an empty file, there only to be locked.
+- `plugin.lock`: the same, for installing the agent plugin (see [Installing
+  it](#installing-it)).
 - `sessions.jsonl`: the session index.
 - `backups/`: copies of the files `chantier render --force` replaced, and the
   skills and notes deleted in the TUI. chantier never deletes or overwrites
