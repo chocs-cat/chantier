@@ -134,8 +134,9 @@ func unchanged(before, after fs.FileInfo) bool {
 	return os.SameFile(before, after) && before.ModTime().Equal(after.ModTime()) && before.Size() == after.Size()
 }
 
-// copyTree copies the folder or the file at from to a new one at to, with every file's
-// mode, and links as links. It fails on what it can't copy, such as a pipe.
+// copyTree copies the folder or the file at from to a new one at to, with every
+// file's mode, and links as links. It fails on what it can't copy, such as a
+// pipe.
 func copyTree(from, to string) error {
 	type folder struct {
 		path string
