@@ -7,6 +7,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -47,6 +48,7 @@ var (
 	instructionsKey = key.NewBinding(key.WithKeys("a"), key.WithHelp("a", "AGENTS.md"))
 	newKey          = key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "new"))
 	deleteKey       = key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "delete"))
+	sessionKey      = key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "session"))
 	claudeKey       = key.NewBinding(key.WithKeys("c"), key.WithHelp("c", "CLAUDE.md"))
 	tabKey          = key.NewBinding(key.WithKeys("tab"), key.WithHelp("tab", "other tab"))
 )
@@ -59,10 +61,15 @@ type model struct {
 	// edit opens a file in the user's editor and ends in an editedMsg. It is a
 	// field for the tests, which have no terminal to hand over.
 	edit func(path string) tea.Cmd
+	// exec hands the terminal to a harness until it exits. It is a field for the
+	// same reason.
+	exec func(*exec.Cmd, tea.ExecCallback) tea.Cmd
 	// form is the new skill the user is typing in, or nil.
 	form *form
 	// doomed is what to delete once the user confirms, or nil.
 	doomed *doomed
+	// choice is the choice of a harness to start a session in, or nil.
+	choice *choice
 	// deleted says where what was deleted so far is.
 	deleted []trash.Deleted
 	// notice is shown under the list until the next key.
@@ -93,9 +100,10 @@ func newModel(dir string) model {
 		dir: dir,
 		tabs: [tabCount]tab{
 			skillsTab: newTab(dir, "skill", "skills", []key.Binding{openKey, newKey, deleteKey}, common),
-			notesTab:  newTab(dir, "note", "notes", []key.Binding{openKey, deleteKey}, common),
+			notesTab:  newTab(dir, "note", "notes", []key.Binding{openKey, sessionKey, deleteKey}, common),
 		},
 		edit:   edit,
+		exec:   tea.ExecProcess,
 		isDark: true,
 	}
 }
@@ -136,6 +144,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		// Also when it failed: it may have saved something before that.
 		return m, m.reload
+	case startedMsg:
+		if msg.err != nil {
+			m.notify(sessionProblem(msg))
+		}
+		return m, m.reload
 	case tea.PasteMsg:
 		if m.form != nil {
 			return m.updateForm(msg)
@@ -146,6 +159,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.doomed != nil {
 			return m.updateDoomed(msg)
+		}
+		if m.choice != nil {
+			return m.updateChoice(msg)
 		}
 		m.notify("")
 		if m.tab().list.FilterState() == list.Filtering {
@@ -170,6 +186,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		case key.Matches(msg, deleteKey):
 			return m, m.askToDelete()
+		case key.Matches(msg, sessionKey):
+			if selected, ok := m.tab().list.SelectedItem().(noteItem); ok {
+				return m, m.askForHarness(selected.Entry)
+			}
+			return m, nil
 		case key.Matches(msg, instructionsKey):
 			return m, m.editInstructions("AGENTS.md")
 		case key.Matches(msg, claudeKey):
@@ -297,6 +318,8 @@ func (m model) View() tea.View {
 		view.SetContent(m.page(m.formView(), open.list.Help.ShortHelpView(formKeys)))
 	case m.doomed != nil:
 		view.SetContent(m.page(m.message(m.doomed.question), open.list.Help.ShortHelpView(confirmKeys)))
+	case m.choice != nil:
+		view.SetContent(m.page(m.choiceView(), open.list.Help.ShortHelpView(choiceKeys)))
 	case open.failure != "":
 		text := m.message(strings.TrimSpace(open.failure + "\n\n" + m.notice))
 		view.SetContent(lipgloss.JoinVertical(lipgloss.Left, m.tabBar(), m.page(text, open.list.Help.View(open.list))))

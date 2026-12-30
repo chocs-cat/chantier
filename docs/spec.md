@@ -800,7 +800,8 @@ Starting a session from a note works as [Starting a session from a
 note](#starting-a-session-from-a-note) describes. The harness takes over the
 terminal, and the TUI comes back when it exits, with the notes as they are
 then. When no enabled harness is on the `PATH`, or `chantier.toml` has an error,
-the TUI starts nothing and says why.
+the TUI starts nothing and says why. The same goes for a note that is gone by
+then, or isn't a file.
 
 A note is deleted when the user is done with it; there is no other state to
 keep (DEC-41). Once they confirm, it moves to `backups/` by the rules in

@@ -11,8 +11,8 @@ their own, configured with the instructions, skills, plugins and MCP servers
 they should have. It is a short [spec](docs/spec.md), a command that sets the
 directory up, checks it, lists and resumes its sessions, and keeps notes to pick
 up there later, a TUI that creates, edits and deletes its skills, opens and
-deletes its notes and opens its instructions, and in time an agent plugin that
-follows the spec.
+deletes its notes, starts sessions from them and opens its instructions, and in
+time an agent plugin that follows the spec.
 
 ## Install
 
@@ -80,6 +80,7 @@ directory yet, `chantier` offers to create it, as `chantier init` does.
 | `↑` `↓` | Selects a skill or a note |
 | `Enter` | Opens the selected skill's `SKILL.md`, or the selected note |
 | `n` | Creates a skill, in the skills tab |
+| `s` | Starts a session from the selected note, in the harness you choose |
 | `d` | Deletes the selected skill or note, once you confirm |
 | `a` | Opens `AGENTS.md` |
 | `c` | Opens `CLAUDE.md` |
@@ -94,6 +95,12 @@ missing, quit: `chantier` then prints the command that creates it.
 A new skill needs a name, of up to 64 lowercase letters, digits and hyphens, and
 a description, of up to 1024 characters. Its `SKILL.md` then opens in your editor
 for you to write the instructions.
+
+A session started with `s` runs in the chantier directory, and its first message
+asks the agent to read the note and carry on from there. You can choose any
+harness enabled in `chantier.toml` whose command is on your `PATH`. When you
+leave the session you are back in the list, with the note still there: delete it
+once you are done with it.
 
 A deleted skill or note moves to a new folder in
 `~/.local/state/chantier/backups/`, and `chantier` prints its path when you quit.
@@ -235,9 +242,10 @@ Each note is a Markdown file in `notes/`, with the subject, the time and the
 directory you were in at its top. Run by an agent in Claude Code, Codex or
 Antigravity, the command also records the session. Sessions you start in the
 chantier directory can read the notes. `chantier` lists them in its notes tab,
-where you can open and delete them (see [Open it](#open-it)). You can also edit
-or delete them with any other tool, or write one by hand, as any `.md` file in
-`notes/`: without a subject at its top, it goes by its file's name.
+where you can open them, start a session from one with `s`, and delete them (see
+[Open it](#open-it)). You can also edit or delete them with any other tool, or
+write one by hand, as any `.md` file in `notes/`: without a subject at its top,
+it goes by its file's name.
 
 git doesn't ignore `notes/`. If you push the chantier directory somewhere, the
 notes you commit go with it, so mind what they say about private work, and never
