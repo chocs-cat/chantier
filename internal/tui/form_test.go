@@ -34,7 +34,7 @@ func TestCreatesASkill(t *testing.T) {
 			t.Setenv("VISUAL", strings.TrimSuffix(log, ".log"))
 
 			m := withEditor(openModel(t, dir))
-			m.list.SetFilterText("abc") // it doesn't hide the new skill
+			m.tab().list.SetFilterText("abc") // it doesn't hide the new skill
 			m, _ = press(t, m, 'n')
 			checkScreen(t, m, "New skill", "Name", "Description")
 			// The list's keys are letters here.
@@ -48,7 +48,7 @@ func TestCreatesASkill(t *testing.T) {
 			path := filepath.Join(dir, ".agents/skills/new-q/SKILL.md")
 			checkArgs(t, log, path)
 			checkScreen(t, m, "3 skills", "new-q", `Say: "new"`)
-			if got := m.list.SelectedItem().(item).Path; got != path {
+			if got := m.tab().list.SelectedItem().(item).Path; got != path {
 				t.Errorf("%s is selected, want the new skill", got)
 			}
 			if exit != "0" {

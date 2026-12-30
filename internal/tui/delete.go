@@ -46,7 +46,7 @@ func (m *model) askToDelete(skill skills.Skill) {
 // returns, so that quitting can't cut that short.
 func (m model) updateDoomed(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch {
-	case key.Matches(msg, m.list.KeyMap.ForceQuit):
+	case key.Matches(msg, m.tab().list.KeyMap.ForceQuit):
 		return m, tea.Quit
 	case key.Matches(msg, keepKey):
 		m.doomed = nil
@@ -67,7 +67,7 @@ func (m model) updateDoomed(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		default:
 			m.notify("Deleted " + skill.Name + ". Quit to get the path of the copy in backups/.")
 		}
-		return m, m.show(m.readSkills())
+		return m, m.show(m.read())
 	}
 	return m, nil
 }

@@ -40,7 +40,7 @@ func TestDeletesASkillOnceConfirmed(t *testing.T) {
 
 			m := openModel(t, dir)
 			if filter != "" {
-				m.list.SetFilterText(filter)
+				m.tab().list.SetFilterText(filter)
 			}
 			for _, no := range []rune{'n', tea.KeyEscape} {
 				m, _ = press(t, m, 'd')

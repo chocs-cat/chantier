@@ -11,7 +11,7 @@ their own, configured with the instructions, skills, plugins and MCP servers
 they should have. It is a short [spec](docs/spec.md), a command that sets the
 directory up, checks it, lists and resumes its sessions, and keeps notes to pick
 up there later, a TUI that creates, edits and deletes its skills and opens its
-instructions, and in time an agent plugin that follows the spec.
+notes and instructions, and in time an agent plugin that follows the spec.
 
 ## Install
 
@@ -67,19 +67,22 @@ than `~/.chantier`, or pass `--dir <path>` for one run.
 
 ### Open it
 
-`chantier` alone, in a terminal, opens a TUI that lists the skills in the
-directory, each with its description or with what is wrong with its `SKILL.md`.
-When there is no directory yet, it offers to create it, as `chantier init` does.
+`chantier` alone, in a terminal, opens a TUI with two tabs. One lists the skills
+in the directory, each with its description or with what is wrong with its
+`SKILL.md`. The other lists your [notes](#keep-a-note), newest first, each with
+its subject, when you added it and the directory you were in. When there is no
+directory yet, `chantier` offers to create it, as `chantier init` does.
 
 | Key | What it does |
 |---|---|
-| `↑` `↓` | Selects a skill |
-| `Enter` | Opens the selected skill's `SKILL.md` |
-| `n` | Creates a skill |
+| `Tab` | Goes to the other tab |
+| `↑` `↓` | Selects a skill or a note |
+| `Enter` | Opens the selected skill's `SKILL.md`, or the selected note |
+| `n` | Creates a skill, in the skills tab |
 | `d` | Deletes the selected skill, once you confirm |
 | `a` | Opens `AGENTS.md` |
 | `c` | Opens `CLAUDE.md` |
-| `/` | Finds a skill by its name |
+| `/` | Finds a skill by its name, or a note by its subject |
 | `?` | Shows every key |
 | `q` | Quits |
 
@@ -106,8 +109,8 @@ cd "$(chantier)"
 
 ### Configure it
 
-`chantier` opens `AGENTS.md`, `CLAUDE.md` and your skills in your editor, and
-creates and deletes skills (see [Open it](#open-it)); edit `chantier.toml`
+`chantier` opens `AGENTS.md`, `CLAUDE.md`, your skills and your notes in your
+editor, and creates and deletes skills (see [Open it](#open-it)); edit `chantier.toml`
 yourself.
 
 - `AGENTS.md` holds the instructions every session there gets. Lines for Claude
@@ -230,8 +233,10 @@ $ echo "The retry in sync.go hides the first error." | chantier notes add --subj
 Each note is a Markdown file in `notes/`, with the subject, the time and the
 directory you were in at its top. Run by an agent in Claude Code, Codex or
 Antigravity, the command also records the session. Sessions you start in the
-chantier directory can read the notes. Edit or delete them as you like; you can
-also write one by hand, as any `.md` file in `notes/`.
+chantier directory can read the notes. `chantier` lists them in its notes tab
+(see [Open it](#open-it)). Edit or delete them as you like; you can also write
+one by hand, as any `.md` file in `notes/`: without a subject at its top, it goes
+by its file's name.
 
 git doesn't ignore `notes/`. If you push the chantier directory somewhere, the
 notes you commit go with it, so mind what they say about private work, and never

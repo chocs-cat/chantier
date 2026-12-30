@@ -68,7 +68,7 @@ func (m model) updateForm(msg tea.Msg) (tea.Model, tea.Cmd) {
 	f := m.form
 	if press, ok := msg.(tea.KeyPressMsg); ok {
 		switch {
-		case key.Matches(press, m.list.KeyMap.ForceQuit):
+		case key.Matches(press, m.tab().list.KeyMap.ForceQuit):
 			return m, tea.Quit
 		case key.Matches(press, giveUpKey):
 			m.form = nil
@@ -119,13 +119,13 @@ func (m model) submit() (tea.Model, tea.Cmd) {
 	}
 	m.form = nil
 	m.created = path
-	m.list.ResetFilter() // it could hide the new skill
+	m.tab().list.ResetFilter() // it could hide the new skill
 	return m, m.edit(path)
 }
 
 func (m model) formView() string {
 	margin := lipgloss.NewStyle().Width(m.width).Padding(0, 2)
-	hint := m.list.Styles.NoItems.Width(m.width).Padding(0, 2)
+	hint := m.tab().list.Styles.NoItems.Width(m.width).Padding(0, 2)
 	parts := []string{
 		m.message("New skill"),
 		"",

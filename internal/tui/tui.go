@@ -11,14 +11,13 @@ import (
 	"slices"
 	"strings"
 
-	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
 	"github.com/chocs-cat/chantier/internal/home"
-	"github.com/chocs-cat/chantier/internal/sessions"
+	"github.com/chocs-cat/chantier/internal/notes"
 	"github.com/chocs-cat/chantier/internal/skills"
 )
 
@@ -48,11 +47,14 @@ var (
 	newKey          = key.NewBinding(key.WithKeys("n"), key.WithHelp("n", "new"))
 	deleteKey       = key.NewBinding(key.WithKeys("d"), key.WithHelp("d", "delete"))
 	claudeKey       = key.NewBinding(key.WithKeys("c"), key.WithHelp("c", "CLAUDE.md"))
+	tabKey          = key.NewBinding(key.WithKeys("tab"), key.WithHelp("tab", "other tab"))
 )
 
 type model struct {
 	dir  string
-	list list.Model
+	tabs [tabCount]tab
+	// open is the index of the tab on the screen.
+	open int
 	// edit opens a file in the user's editor and ends in an editedMsg. It is a
 	// field for the tests, which have no terminal to hand over.
 	edit func(path string) tea.Cmd
@@ -66,71 +68,53 @@ type model struct {
 	notice string
 	// missing names the files the user wanted to open that weren't there.
 	missing []string
-	// keep is the path of the skill to select again once the filter has gone
-	// over skills that were read again.
-	keep string
 	// created is the path of a new skill, to select once the skills are read
 	// again.
 	created string
-	// failure says why the skills can't be read, or is empty.
-	failure string
-	// ready is set once the skills have been read, so that the first screen
+	// ready is set once the files have been read, so that the first screen
 	// doesn't say there are none.
 	ready         bool
 	isDark        bool
 	width, height int
 }
 
-// item is a skill in the list.
-type item struct{ skills.Skill }
-
-func (i item) FilterValue() string { return i.Name }
-func (i item) Title() string       { return i.Name }
-
-func (i item) Description() string {
-	if i.Problem != "" {
-		return "problem: " + i.Problem
-	}
-	return i.Skill.Description
-}
-
-// skillsMsg holds the skills as they are on disk.
-type skillsMsg struct {
-	skills []skills.Skill
-	err    error
+// filesMsg holds the skills and the notes as they are on disk.
+type filesMsg struct {
+	skills    []skills.Skill
+	skillsErr error
+	notes     []notes.Entry
+	notesErr  error
 }
 
 func newModel(dir string) model {
-	l := list.New(nil, list.NewDefaultDelegate(), 0, 0)
-	l.Title = "chantier: " + sessions.OneLine(dir)
-	l.SetStatusBarItemName("skill", "skills")
-	// Not esc too, as by default: it also leaves the filter.
-	l.KeyMap.Quit = key.NewBinding(key.WithKeys("q"), key.WithHelp("q", "quit"))
-	// Not d too, as by default: it deletes.
-	l.KeyMap.NextPage.SetKeys("right", "l", "pgdown", "f")
-	// Short enough for all of the help to fit in 80 columns, with the keys for
-	// the instructions only in the full one.
-	l.KeyMap.CursorUp.SetHelp("↑", "up")
-	l.KeyMap.CursorDown.SetHelp("↓", "down")
-	l.KeyMap.Filter.SetHelp("/", "find")
-	l.AdditionalShortHelpKeys = func() []key.Binding { return []key.Binding{openKey, newKey, deleteKey} }
-	l.AdditionalFullHelpKeys = func() []key.Binding {
-		return []key.Binding{openKey, newKey, deleteKey, instructionsKey, claudeKey}
+	common := []key.Binding{instructionsKey, claudeKey, tabKey}
+	return model{
+		dir: dir,
+		tabs: [tabCount]tab{
+			skillsTab: newTab(dir, "skill", "skills", []key.Binding{openKey, newKey, deleteKey}, common),
+			notesTab:  newTab(dir, "note", "notes", []key.Binding{openKey}, common),
+		},
+		edit:   edit,
+		isDark: true,
 	}
-	return model{dir: dir, list: l, edit: edit, isDark: true}
 }
+
+// tab returns the open tab.
+func (m *model) tab() *tab { return &m.tabs[m.open] }
 
 func (m model) Init() tea.Cmd {
 	return tea.Batch(m.reload, tea.RequestBackgroundColor)
 }
 
-func (m model) readSkills() skillsMsg {
-	found, err := skills.List(m.dir)
-	return skillsMsg{found, err}
+func (m model) read() filesMsg {
+	var msg filesMsg
+	msg.skills, msg.skillsErr = skills.List(m.dir)
+	msg.notes, msg.notesErr = notes.List(m.dir)
+	return msg
 }
 
-// reload is readSkills as a command.
-func (m model) reload() tea.Msg { return m.readSkills() }
+// reload is read as a command.
+func (m model) reload() tea.Msg { return m.read() }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
@@ -141,8 +125,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.BackgroundColorMsg:
 		m.setColors(msg.IsDark())
 		return m, nil
-	case skillsMsg:
+	case filesMsg:
 		return m, m.show(msg)
+	case matchesMsg:
+		return m, from(msg.tab, m.tabs[msg.tab].update(msg.matches))
 	case editedMsg:
 		if msg.err != nil {
 			m.notify(editorProblem(msg.err))
@@ -161,21 +147,28 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.updateDoomed(msg)
 		}
 		m.notify("")
-		if m.list.FilterState() == list.Filtering {
+		if m.tab().list.FilterState() == list.Filtering {
 			break // the keys are the filter's text
 		}
 		switch {
 		case key.Matches(msg, openKey):
-			if selected, ok := m.list.SelectedItem().(item); ok {
+			switch selected := m.tab().list.SelectedItem().(type) {
+			case item:
 				return m, m.edit(selected.Path)
+			case noteItem:
+				return m, m.editNote(selected.Entry)
 			}
 			return m, nil
-		case key.Matches(msg, newKey):
+		case key.Matches(msg, tabKey):
+			m.open = (m.open + 1) % tabCount
+			// Other sessions add and delete notes meanwhile.
+			return m, m.show(m.read())
+		case key.Matches(msg, newKey) && m.open == skillsTab:
 			m.form = newForm(m.isDark)
 			m.layOut()
 			return m, nil
 		case key.Matches(msg, deleteKey):
-			if selected, ok := m.list.SelectedItem().(item); ok {
+			if selected, ok := m.tab().list.SelectedItem().(item); ok {
 				m.askToDelete(selected.Skill)
 			}
 			return m, nil
@@ -185,16 +178,20 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, m.editInstructions("CLAUDE.md")
 		}
 	}
-	var formCmd, cmd tea.Cmd
+	var formCmd tea.Cmd
 	if m.form != nil {
 		formCmd = m.form.update(msg) // such as the clipboard's text
 	}
-	m.list, cmd = m.list.Update(msg)
-	if _, ok := msg.(list.FilterMatchesMsg); ok && m.keep != "" {
-		m.selectSkill(m.keep)
-		m.keep = ""
+	return m, tea.Batch(formCmd, from(m.open, m.tab().update(msg)))
+}
+
+// editNote opens the note unless it is gone or can't be opened.
+func (m *model) editNote(note notes.Entry) tea.Cmd {
+	if err := note.CheckFile(); err != nil {
+		m.notify("Can't open " + note.Title + ": " + err.Error() + ".")
+		return m.show(m.read())
 	}
-	return m, tea.Batch(formCmd, cmd)
+	return m.edit(note.Path)
 }
 
 // editInstructions opens the file with this name in the chantier directory.
@@ -248,54 +245,38 @@ func (m *model) notify(text string) {
 	m.layOut()
 }
 
-// layOut gives the list the screen, less the lines of the notice.
+// layOut gives each list the screen, less the lines of the tab bar and the
+// notice.
 func (m *model) layOut() {
-	height := m.height
+	height := m.height - 1
 	if m.notice != "" {
 		height -= lipgloss.Height(m.message(m.notice))
 	}
-	m.list.SetSize(m.width, max(height, 0))
+	for i := range m.tabs {
+		m.tabs[i].list.SetSize(m.width, max(height, 0))
+	}
 	if m.form != nil {
 		m.form.setWidth(m.width)
 	}
 }
 
-// show puts the skills in the list, with the same one selected as before.
-func (m *model) show(msg skillsMsg) tea.Cmd {
-	var selected string
-	if before, ok := m.list.SelectedItem().(item); ok {
-		selected = before.Path
-	}
-	if m.created != "" {
-		selected, m.created = m.created, ""
-	}
+// show puts the files in the lists, with the same ones selected as before.
+func (m *model) show(msg filesMsg) tea.Cmd {
 	m.ready = true
-	m.failure = ""
-	if msg.err != nil {
-		m.failure = msg.err.Error()
-	}
-	items := make([]list.Item, len(msg.skills))
+	skillItems := make([]list.Item, len(msg.skills))
 	for i, skill := range msg.skills {
-		items[i] = item{skill}
+		skillItems[i] = item{skill}
 	}
-	cmd := m.list.SetItems(items)
-	if m.list.IsFiltered() {
-		m.keep = selected // what matches the filter comes in a message
-	} else {
-		m.selectSkill(selected)
+	noteItems := make([]list.Item, len(msg.notes))
+	for i, note := range msg.notes {
+		noteItems[i] = noteItem{note}
 	}
-	return cmd
-}
-
-// selectSkill selects the skill whose SKILL.md is at path or, when it is gone,
-// the one that took its place.
-func (m *model) selectSkill(path string) {
-	visible := m.list.VisibleItems()
-	index := slices.IndexFunc(visible, func(i list.Item) bool { return i.(item).Path == path })
-	if index < 0 {
-		index = max(0, min(m.list.Index(), len(visible)-1))
-	}
-	m.list.Select(index)
+	created := m.created
+	m.created = ""
+	return tea.Batch(
+		from(skillsTab, m.tabs[skillsTab].show(skillItems, msg.skillsErr, created)),
+		from(notesTab, m.tabs[notesTab].show(noteItems, msg.notesErr, "")),
+	)
 }
 
 func (m *model) setColors(isDark bool) {
@@ -303,39 +284,40 @@ func (m *model) setColors(isDark bool) {
 	if m.form != nil {
 		m.form.setColors(isDark)
 	}
-	delegate := list.NewDefaultDelegate()
-	delegate.Styles = list.NewDefaultItemStyles(isDark)
-	m.list.SetDelegate(delegate)
-	m.list.Styles = list.DefaultStyles(isDark)
-	m.list.Help.Styles = help.DefaultStyles(isDark)
+	for i := range m.tabs {
+		m.tabs[i].setColors(isDark)
+	}
 }
 
 func (m model) View() tea.View {
 	view := tea.NewView("")
 	view.AltScreen = true
+	open := m.tab()
 	switch {
 	case !m.ready || m.width == 0:
 	case m.form != nil:
-		view.SetContent(m.page(m.formView(), m.list.Help.ShortHelpView(formKeys)))
+		view.SetContent(m.page(m.formView(), open.list.Help.ShortHelpView(formKeys)))
 	case m.doomed != nil:
-		view.SetContent(m.page(m.message(m.doomed.question), m.list.Help.ShortHelpView(confirmKeys)))
-	case m.failure != "":
-		view.SetContent(m.page(m.message(strings.TrimSpace(m.failure+"\n\n"+m.notice)), m.list.Help.View(m.list)))
+		view.SetContent(m.page(m.message(m.doomed.question), open.list.Help.ShortHelpView(confirmKeys)))
+	case open.failure != "":
+		text := m.message(strings.TrimSpace(open.failure + "\n\n" + m.notice))
+		view.SetContent(lipgloss.JoinVertical(lipgloss.Left, m.tabBar(), m.page(text, open.list.Help.View(open.list))))
 	case m.notice != "":
-		view.SetContent(lipgloss.JoinVertical(lipgloss.Left, m.list.View(), m.message(m.notice)))
+		view.SetContent(lipgloss.JoinVertical(lipgloss.Left, m.tabBar(), open.list.View(), m.message(m.notice)))
 	default:
-		view.SetContent(m.list.View())
+		view.SetContent(lipgloss.JoinVertical(lipgloss.Left, m.tabBar(), open.list.View()))
 	}
 	return view
 }
 
 // page lays out a screen without the list.
 func (m model) page(content, help string) string {
+	open := m.tab().list
 	return lipgloss.JoinVertical(
 		lipgloss.Left,
-		m.list.Styles.TitleBar.Render(m.list.Styles.Title.Render(m.list.Title)),
+		open.Styles.TitleBar.Render(open.Styles.Title.Render(open.Title)),
 		content,
-		m.list.Styles.HelpStyle.Render(help),
+		open.Styles.HelpStyle.Render(help),
 	)
 }
 

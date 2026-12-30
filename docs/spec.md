@@ -738,6 +738,9 @@ counts as unset. The value is a shell command that may have arguments, such as
 `code --wait`, and gets the file's path as its last one. The editor takes over
 the terminal, and the TUI shows the files as they are once it exits.
 
+When a note is gone by the time the user opens it, or isn't a file, the TUI
+opens nothing and says so: an editor would start an empty file in its place.
+
 When `AGENTS.md` or `CLAUDE.md` is missing, the TUI opens nothing and says so.
 Once the user quits, `chantier` prints the `chantier init` command that creates
 the file with what it needs to hold, on a line of its own below the TUI's

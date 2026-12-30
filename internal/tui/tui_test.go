@@ -37,7 +37,7 @@ func openModel(t *testing.T, dir string) model {
 	t.Helper()
 	m := newModel(dir)
 	m, _ = send(t, m, tea.WindowSizeMsg{Width: 100, Height: 30})
-	m, _ = send(t, m, m.readSkills())
+	m, _ = send(t, m, m.read())
 	return m
 }
 
@@ -166,7 +166,7 @@ func TestTypesAFilter(t *testing.T) {
 	for _, code := range []rune{'/', 'a', 'c', tea.KeyEnter} {
 		m, _ = press(t, m, code)
 	}
-	if got := m.list.FilterValue(); got != "ac" {
+	if got := m.tab().list.FilterValue(); got != "ac" {
 		t.Errorf("the filter is %q, want %q", got, "ac")
 	}
 }
@@ -184,7 +184,7 @@ func TestReadsTheSkillsAgainAfterTheEditor(t *testing.T) {
 
 				m := withEditor(openModel(t, dir))
 				if filter != "" {
-					m.list.SetFilterText(filter)
+					m.tab().list.SetFilterText(filter)
 				}
 				m, _ = press(t, m, 'j')
 				m, cmd := press(t, m, tea.KeyEnter)
@@ -194,7 +194,7 @@ func TestReadsTheSkillsAgainAfterTheEditor(t *testing.T) {
 					checkScreen(t, m, "failed", "exit status "+exit)
 				}
 				// The same skill is still selected, one line further down.
-				if got := m.list.SelectedItem().(item).Name; got != "s2" {
+				if got := m.tab().list.SelectedItem().(item).Name; got != "s2" {
 					t.Errorf("%s is selected, want s2", got)
 				}
 			})
