@@ -530,9 +530,10 @@ describes the chantier it came with, and its version is chantier's. chantier
 writes it to `$XDG_DATA_HOME/chantier/plugin`, or
 `~/.local/share/chantier/plugin` when `XDG_DATA_HOME` is unset, empty or not an
 absolute path, on macOS too. That one folder is a plugin that all three
-harnesses accept, and a marketplace named `chantier` that holds it. chantier
-installs it from there with each harness's own commands, and never edits a
-harness's settings itself:
+harnesses accept, and a marketplace named `chantier` that holds it. It is
+chantier's own: writing it leaves the plugin's files there and nothing else.
+chantier installs the plugin from there with each harness's own commands, and
+never edits a harness's settings itself:
 
 | Harness | Installed with |
 |---|---|
@@ -541,15 +542,27 @@ harness's settings itself:
 | Antigravity | `agy plugin install <folder>` |
 
 `chantier plugin install [<harness>…]` installs the plugin or updates it, and
-never asks. Without a harness, it covers each one enabled in `chantier.toml`
-whose command is on the `PATH`, or each supported one on the `PATH` when there
-is no chantier directory. A harness that is named must be on the `PATH`. A
-failure in one harness doesn't stop the others, and the command then exits with
-status 1.
+never asks. Afterwards the harness has this chantier's plugin, turned on,
+whatever it had before (DEC-44): one that was turned off, a newer one, or one
+from another marketplace named `chantier`. The command says what it turned on or
+replaced, as far as the harness tells: Antigravity doesn't say where a plugin
+came from. Two cases take a command more: Codex keeps another marketplace of
+that name until `codex plugin marketplace remove chantier`, and Antigravity
+keeps a plugin turned off until `agy plugin enable chantier`.
 
-`chantier plugin` says, for each harness, whether the plugin is installed and
-in which version, and changes nothing. To remove the plugin, the user uses the
-harness's own command.
+Without a harness, it covers each one enabled in `chantier.toml` whose command
+is on the `PATH`, or each supported one on the `PATH` when there is no chantier
+directory. It fails when that leaves none, or when the directory's
+`chantier.toml` can't be read. A harness that is named must be on the `PATH`,
+and needn't be enabled. A failure in one harness doesn't stop the others, and
+the command then exits with status 1.
+
+`chantier plugin` says, for each supported harness, whether the plugin is
+installed, in which version, and whether it is turned off or comes from
+elsewhere, and changes nothing. Claude Code reads the plugin from its folder
+rather than from a copy, so the version there is the folder's. The command exits
+with status 1 when a harness on the `PATH` can't be asked. To remove the plugin,
+the user uses the harness's own command.
 
 ### Offering and refreshing it
 
