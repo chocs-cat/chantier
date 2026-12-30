@@ -287,9 +287,9 @@ Codex: installed, version 0.7.0, turned off
 Antigravity: `agy` isn't on the PATH
 ```
 
-It exits with status 1 when a harness that is there can't say. To remove the
-plugin, use the harness's own command, such as `claude plugin uninstall
-chantier@chantier`.
+It exits with status 1 when a harness that is there can't say, or can't load the
+plugin it has. To remove the plugin, use the harness's own command, such as
+`claude plugin uninstall chantier@chantier`.
 
 `chantier --version` prints the version, such as `chantier 0.2.0`.
 
