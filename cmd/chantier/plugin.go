@@ -12,7 +12,64 @@ import (
 	"github.com/chocs-cat/chantier/internal/harness"
 	"github.com/chocs-cat/chantier/internal/home"
 	"github.com/chocs-cat/chantier/internal/plugin"
+	"github.com/chocs-cat/chantier/internal/sessions"
 )
+
+// showPlugin is `chantier plugin`, returning its exit status.
+func showPlugin(dirFlag string, args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("chantier plugin", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	if status, ok := parseOptions(flags, args); !ok {
+		return status
+	}
+	dir, err := home.Dir(dirFlag)
+	if err != nil {
+		printError(stderr, err)
+		return 1
+	}
+	all, err := plugin.Look(context.Background())
+	if err != nil {
+		printError(stderr, err)
+		return 1
+	}
+	status := 0
+	for _, s := range all {
+		if s.Err != nil {
+			status = 1
+		}
+		if _, err := fmt.Fprintf(stdout, "%s: %s\n", harnessTexts[s.Harness].title, describe(s, dir)); err != nil {
+			printError(stderr, err)
+			return 1
+		}
+	}
+	return status
+}
+
+// describe says how the plugin is in one harness.
+func describe(s plugin.Status, dir string) string {
+	install := "`" + home.Command(dir, "plugin install "+s.Harness) + "`"
+	switch {
+	case !s.Found:
+		return "`" + harnessTexts[s.Harness].command + "` isn't on the PATH"
+	case s.Err != nil && s.Replaceable:
+		return fmt.Sprintf("%v. Run %s to install the plugin again", s.Err, install)
+	case s.Err != nil:
+		return fmt.Sprintf("chantier can't tell: %v", s.Err)
+	case !s.Installed:
+		return "not installed: run " + install
+	}
+	text := "installed"
+	if s.Version != "" {
+		text += ", version " + sessions.OneLine(s.Version)
+	}
+	if s.Elsewhere != "" {
+		text += ", from " + s.Elsewhere + " instead of this command"
+	}
+	if s.Off {
+		text += ", turned off"
+	}
+	return text
+}
 
 // installPlugin is `chantier plugin install`, returning its exit status.
 func installPlugin(dirFlag string, args []string, stdout, stderr io.Writer) int {

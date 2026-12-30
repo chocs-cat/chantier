@@ -78,7 +78,7 @@ func install(ctx context.Context, name, folder, version, had string) Installed {
 		return Installed{Before: Status{Harness: name}, Err: errors.New("its command isn't on the PATH")}
 	}
 	done := Installed{Before: look(ctx, name, folder), Version: version}
-	if done.Before.Err != nil && !done.Before.replaceable {
+	if done.Before.Err != nil && !done.Before.Replaceable {
 		done.Err = done.Before.Err
 		return done
 	}

@@ -103,3 +103,21 @@ func TestWhatInstallDid(t *testing.T) {
 		}
 	}
 }
+
+func TestPlugin(t *testing.T) {
+	dir, bin := pluginHome(t)
+	stdout, stderr := initIn(t, 1, "plugin")
+	want := "Claude Code: `claude` isn't on the PATH\n" +
+		"Codex: chantier can't tell: `codex plugin list --marketplace chantier --available --json` failed: no network today\n" +
+		"Antigravity: not installed: run `chantier plugin install antigravity`\n"
+	if stdout != want || stderr != "" {
+		t.Errorf("printed %q and %q, want %q", stdout, stderr, want)
+	}
+	remove(t, filepath.Join(bin, "codex"))
+	put(t, filepath.Join(bin, "state"), "on=false version=0.9.0\n")
+	stdout, _ = initIn(t, 0, "plugin")
+	contains(t, "stdout", stdout, "Antigravity: installed, version 0.9.0, turned off\n")
+	if _, err := os.Lstat(filepath.Join(filepath.Dir(dir), ".local", "share")); !os.IsNotExist(err) {
+		t.Error("it wrote the plugin")
+	}
+}

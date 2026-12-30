@@ -49,8 +49,8 @@ type Status struct {
 	// Err says why the harness can't tell the state, or can't load the plugin.
 	Err error
 
-	// replaceable says that installing the plugin gets past Err.
-	replaceable bool
+	// Replaceable says that installing the plugin gets past Err.
+	Replaceable bool
 }
 
 // Look returns the plugin's state in each supported harness, asking all of them
@@ -124,7 +124,7 @@ func (s *Status) askClaudeCode(ctx context.Context, command, folder string) {
 		}
 		if len(p.Errors) > 0 {
 			s.Err = fmt.Errorf("it can't load the plugin: %s", reason(strings.Join(p.Errors, "; ")))
-			s.replaceable = true
+			s.Replaceable = true
 		}
 	}
 }
@@ -145,7 +145,7 @@ func (s *Status) askCodex(ctx context.Context, command, folder string) {
 	if s.Err != nil {
 		// Codex then has a marketplace whose folder is gone, and doesn't say
 		// whether it has the plugin.
-		s.replaceable = strings.Contains(s.Err.Error(), "`"+Name+"` at ")
+		s.Replaceable = strings.Contains(s.Err.Error(), "`"+Name+"` at ")
 		return
 	}
 	isPlugin := func(p plugin) bool { return p.PluginID == id }

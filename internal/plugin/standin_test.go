@@ -122,5 +122,8 @@ func (f fake) lines(file string) []string {
 	if err != nil && !os.IsNotExist(err) {
 		f.t.Fatal(err)
 	}
+	if len(content) == 0 {
+		return nil
+	}
 	return strings.Split(strings.TrimSuffix(string(content), "\n"), "\n")
 }

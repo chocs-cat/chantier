@@ -15,14 +15,17 @@ directory: whoever reads it then hasn't seen this one.
 - **Subject:** one line of 1 to 200 characters that says what to come back to.
   Use the user's, as they wrote it. If they gave none, propose one.
 - **Note**, in Markdown:
-  - what the user gave, all of it, in their words;
+  - what the user gave to note, all of it, in their words, without the words that
+    only ask for a note;
   - what this session is about, as far as the subject needs it;
   - more detail on the last few turns, as far as they bear on the subject: what
     was found, tried and decided, and what is left to do.
 
 Write what makes sense on its own: absolute paths, full names, links, exact
 commands and errors, and no "as discussed above". Leave out what doesn't bear on
-the subject. Don't look into anything new for it, unless the user asks.
+the subject, and remarks about the note itself or how it was taken. A short note
+is fine when there is little to say. Don't look into anything new for it, unless
+the user asks.
 
 Never put the value of a secret in it (a password, a token, a key, a URL with
 one in it), even one the user gave: name it, and say where it is kept if you know.
@@ -67,7 +70,8 @@ yourself, or keep the note anywhere else. It is still in the conversation, so
 save it again once the problem is fixed.
 
 - **The sandbox doesn't let the command write to the chantier directory**
-  ("operation not permitted", "read-only file system", "permission denied"): ask
+  ("operation not permitted", "read-only file system", "permission denied",
+  "denied by sandbox", "can't create temp file for here document"): ask
   the user for the access it needs, by running the same command again with a
   request to run it outside the sandbox. If you can't ask that way, or they
   refuse, say that the note isn't saved, and why.

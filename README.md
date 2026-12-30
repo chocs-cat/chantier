@@ -278,6 +278,19 @@ turns the plugin on if you had turned it off, and takes the place of one from
 another marketplace named `chantier`. The plugin's files are in
 `~/.local/share/chantier/plugin/`.
 
+`chantier plugin` says where the plugin is installed, and changes nothing:
+
+```console
+$ chantier plugin
+Claude Code: installed, version 0.7.0
+Codex: installed, version 0.7.0, turned off
+Antigravity: `agy` isn't on the PATH
+```
+
+It exits with status 1 when a harness that is there can't say. To remove the
+plugin, use the harness's own command, such as `claude plugin uninstall
+chantier@chantier`.
+
 `chantier --version` prints the version, such as `chantier 0.2.0`.
 
 ## Development
