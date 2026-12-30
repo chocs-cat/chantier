@@ -137,6 +137,41 @@ func TestWrite(t *testing.T) {
 	}
 }
 
+// Until everything is in place the folder has the old version, so that the next
+// chantier finishes what was cut short.
+func TestWriteCutShort(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root can remove anything")
+	}
+	folder := filepath.Join(t.TempDir(), "plugin")
+	if err := write(folder, "0.0.1"); err != nil {
+		t.Fatal(err)
+	}
+	stuck := filepath.Join(folder, "skills", "old")
+	put(t, filepath.Join(stuck, "SKILL.md"), "old")
+	if err := os.Chmod(stuck, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(stuck, 0o700) })
+	if err := write(folder, "1.2.3"); err == nil {
+		t.Fatal("it removed what can't be removed")
+	}
+	if got := versionIn(folder); got != "0.0.1" {
+		t.Errorf("the folder has the version %q already", got)
+	}
+	if err := os.Chmod(stuck, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := write(folder, "1.2.3"); err != nil || versionIn(folder) != "1.2.3" || exists(stuck) {
+		t.Errorf("writing it again gives %v and the version %q", err, versionIn(folder))
+	}
+}
+
+func exists(path string) bool {
+	_, err := os.Lstat(path)
+	return err == nil
+}
+
 func TestManifests(t *testing.T) {
 	for _, version := range []string{"0.7.0", "devel"} {
 		all, err := files(version)
