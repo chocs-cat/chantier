@@ -22,7 +22,7 @@ func kept(t *testing.T, stateHome string) string {
 	t.Helper()
 	found, err := filepath.Glob(filepath.Join(stateHome, "chantier/backups/*/*"))
 	if err != nil || len(found) != 1 {
-		t.Fatalf("backups/ holds %q, %v, want one skill", found, err)
+		t.Fatalf("backups/ holds %q, %v, want one copy", found, err)
 	}
 	return found[0]
 }
@@ -40,7 +40,7 @@ func TestDeletesASkillOnceConfirmed(t *testing.T) {
 
 			m := openModel(t, dir)
 			if filter != "" {
-				m.list.SetFilterText(filter)
+				m.tab().list.SetFilterText(filter)
 			}
 			for _, no := range []rune{'n', tea.KeyEscape} {
 				m, _ = press(t, m, 'd')
@@ -98,6 +98,89 @@ func TestDeletesOnlyALink(t *testing.T) {
 	}
 }
 
+func TestDeletesANoteOnceConfirmed(t *testing.T) {
+	dir, stateHome := t.TempDir(), t.TempDir()
+	t.Setenv(state.EnvVar, stateHome)
+	path := putNote(t, dir, "a.md", "one", 2)
+	putNote(t, dir, "b.md", "two", 1)
+	// Skills can't be deleted through a linked .agents, but notes can.
+	if err := os.Symlink(t.TempDir(), filepath.Join(dir, ".agents")); err != nil {
+		t.Fatal(err)
+	}
+	content, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, _ := press(t, openNotes(t, dir), 'd')
+	checkScreen(t, m, "Delete the note one?", "notes/a.md", "backups/")
+	for _, other := range []rune{tea.KeyEnter, tea.KeyTab, 'd', 'q'} {
+		m, _ = press(t, m, other)
+	}
+	checkScreen(t, m, "Delete the note one?")
+	m, _ = press(t, m, 'n')
+	checkScreen(t, m, "2 notes")
+	if !exists(path) || exists(filepath.Join(stateHome, "chantier")) {
+		t.Fatal("something changed without a confirmation")
+	}
+
+	m, _ = press(t, m, 'd')
+	m, _ = press(t, m, 'y')
+	checkScreen(t, m, "Deleted one", "1 note", "two")
+	if got, err := os.ReadFile(kept(t, stateHome)); exists(path) || err != nil || string(got) != string(content) {
+		t.Errorf("backups/ has %q, %v, want the whole note", got, err)
+	}
+}
+
+func TestDeletesOnlyALinkToANote(t *testing.T) {
+	dir, target := t.TempDir(), filepath.Join(t.TempDir(), "target.md")
+	t.Setenv(state.EnvVar, t.TempDir())
+	put(t, target, "x")
+	putNote(t, dir, "b.md", "left", 1)
+	link := filepath.Join(dir, "notes/a.md")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	m := openNotes(t, dir)
+	m, _ = send(t, m, tea.WindowSizeMsg{Width: 1000, Height: 24})
+	m, _ = press(t, m, 'd')
+	checkScreen(t, m, "Only the link notes/a.md goes", target)
+	m, _ = press(t, m, 'y')
+	checkScreen(t, m, "Deleted a.md", target, "1 note")
+	if exists(link) || !exists(target) {
+		t.Error("something other than the link changed")
+	}
+	if lines := strings.Split(m.farewell(), "\n"); !slices.Contains(lines, target) {
+		t.Errorf("no line is %q: %q", target, lines)
+	}
+}
+
+func TestDeletesNoNoteThatIsGone(t *testing.T) {
+	for _, when := range []string{"before the question", "before the answer"} {
+		t.Run(when, func(t *testing.T) {
+			dir, stateHome := t.TempDir(), t.TempDir()
+			t.Setenv(state.EnvVar, stateHome)
+			path := putNote(t, dir, "a.md", "gone", 2)
+			putNote(t, dir, "b.md", "left", 1)
+			m := openNotes(t, dir)
+			if when == "before the answer" {
+				m, _ = press(t, m, 'd')
+			}
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+			if when == "before the answer" {
+				m, _ = press(t, m, 'y')
+			} else {
+				m, _ = press(t, m, 'd')
+			}
+			checkScreen(t, m, "Can't delete gone", "no longer there", "1 note", "left")
+			if exists(filepath.Join(stateHome, "chantier")) || m.farewell() != "" {
+				t.Errorf("it kept something, and says %q", m.farewell())
+			}
+		})
+	}
+}
+
 func TestSaysWhyASkillCannotBeDeleted(t *testing.T) {
 	dir, other := t.TempDir(), t.TempDir()
 	t.Setenv(state.EnvVar, t.TempDir())
@@ -129,6 +212,25 @@ func TestPrintsWhereDeletedSkillsAre(t *testing.T) {
 	}
 	if got := runKeys(t, dir, "No skills", "q"); got != "" {
 		t.Errorf("with nothing deleted, it printed %q", got)
+	}
+}
+
+func TestPrintsWhereDeletedNotesAre(t *testing.T) {
+	stateHome := filepath.Join(t.TempDir(), "a-long-path-with-hyphens", "that-does-not-fit-in-80-columns")
+	t.Setenv(state.EnvVar, stateHome)
+	dir := t.TempDir()
+	putSkill(t, dir, "one", "One.")
+	putNote(t, dir, "a.md", "note", 1)
+	after := runKeys(t, dir, "One.", "dy\tdyq")
+	found, err := filepath.Glob(filepath.Join(stateHome, "chantier/backups/*/*"))
+	if err != nil || len(found) != 2 {
+		t.Fatalf("backups/ holds %q, %v, want the skill and the note", found, err)
+	}
+	lines := strings.Split(after, "\n")
+	for _, path := range found {
+		if !slices.Contains(lines, path) {
+			t.Errorf("no line is %q:\n%s", path, after)
+		}
 	}
 }
 

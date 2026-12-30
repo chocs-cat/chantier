@@ -50,7 +50,7 @@ type Note struct {
 // returns the path of its file, which no other note had. When it fails, it
 // leaves no part of the note.
 func Add(dir string, note Note) (string, error) {
-	if err := checkSubject(note.Subject); err != nil {
+	if err := Check(dir, note.Subject); err != nil {
 		return "", err
 	}
 	if strings.TrimSpace(note.Body) == "" {
@@ -72,6 +72,25 @@ func Add(dir string, note Note) (string, error) {
 	return path, nil
 }
 
+// Check says why no note with this subject can be kept in the chantier directory
+// dir, before there is a note to lose. It creates nothing.
+func Check(dir, subject string) error {
+	if err := checkSubject(subject); err != nil {
+		return err
+	}
+	if err := scaffold.CheckPlace(dir); err != nil {
+		return err
+	}
+	if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
+		return noDirectory(dir)
+	}
+	return scaffold.CheckPlace(filepath.Join(dir, folderName)) // a folder, or a link to one
+}
+
+func noDirectory(dir string) error {
+	return fmt.Errorf("there is no chantier directory at %s: run `%s` to create it", dir, home.Command(dir, "init"))
+}
+
 func checkSubject(subject string) error {
 	switch length := utf8.RuneCountInString(subject); {
 	case !utf8.ValidString(subject):
@@ -90,18 +109,15 @@ func checkSubject(subject string) error {
 // missing. Like a note, it is readable only by the user: a file's name says
 // what the note is about.
 func makeFolder(dir string) (string, error) {
-	if err := scaffold.CheckPlace(dir); err != nil {
-		return "", err
-	}
 	path := filepath.Join(dir, folderName)
 	err := os.Mkdir(path, 0o700)
 	if errors.Is(err, fs.ErrNotExist) {
-		return "", fmt.Errorf("there is no chantier directory at %s: run `%s` to create it", dir, home.Command(dir, "init"))
+		return "", noDirectory(dir)
 	}
 	if err != nil && !errors.Is(err, fs.ErrExist) {
 		return "", err
 	}
-	return path, scaffold.CheckPlace(path) // a folder, or a link to one
+	return path, scaffold.CheckPlace(path)
 }
 
 // create writes the content to a new file in the folder, named after name, and
