@@ -505,3 +505,15 @@ the state directory the choice would have been hidden, and made again on each
 machine. Added 2026-12-29.
 
 *Where:* `docs/spec.md` (Offering and refreshing it, chantier.toml).
+
+## DEC-44: `chantier plugin install` turns the plugin on and replaces any other (2026-12)
+
+After it, each harness it covered has this chantier's plugin, turned on, even
+where the user had turned it off or had one from another marketplace named
+`chantier`; the command says so. Leaving a plugin off was the alternative, but
+Codex can't update one without turning it on, so it would have kept an old
+version there. Refusing to replace another marketplace's would have left the
+user to remove it by hand after asking for chantier's. The TUI, which acts
+without being asked, still leaves both alone (DEC-43). Added 2026-12-30.
+
+*Where:* `docs/spec.md` (Installing it).
