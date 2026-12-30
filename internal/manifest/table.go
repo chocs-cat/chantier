@@ -53,6 +53,27 @@ func (t table) table(name string) (table, error) {
 	return table{path: t.key(name), values: values}, nil
 }
 
+// onlySwitch returns the one setting of the table name, which is true when the
+// manifest leaves it out.
+func (t table) onlySwitch(name, setting string) (bool, error) {
+	own, err := t.table(name)
+	if err != nil {
+		return false, err
+	}
+	if err := own.allow(setting); err != nil {
+		return false, err
+	}
+	v, ok := own.values[setting]
+	if !ok {
+		return true, nil
+	}
+	on, ok := v.(bool)
+	if !ok {
+		return false, own.errorf(setting, "must be true or false")
+	}
+	return on, nil
+}
+
 // string returns a string of a server's table.
 func (t table) string(name string) (string, error) {
 	s, ok := t.values[name].(string)

@@ -154,7 +154,9 @@ permissions = { allow = ["Bash(git status:*)"] }
 
 Never put a secret in the file: refer to an environment variable with
 `{ env = "NAME" }`. The [spec](docs/spec.md#chantiertoml) describes every
-setting.
+setting. A chantier that doesn't know a setting refuses the whole file, so on a
+machine with an older one, 0.6 or earlier, leave out the `[plugin]` table that
+turns off [the plugin's offer](#take-a-note-from-any-session).
 
 ### Render it
 

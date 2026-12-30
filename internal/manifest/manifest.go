@@ -36,6 +36,8 @@ type Manifest struct {
 	Settings map[string]map[string]any
 	// RecordSessions says whether to index the sessions started here.
 	RecordSessions bool
+	// OfferPlugin says whether the TUI offers the agent plugin.
+	OfferPlugin bool
 	// Servers are the MCP servers, by name.
 	Servers map[string]Server
 }
@@ -128,26 +130,21 @@ func parse(root table, dir string) (*Manifest, error) {
 	if err := checkSpec(root); err != nil {
 		return nil, err
 	}
-	if err := root.allow("spec", "harnesses", "sessions", "mcp"); err != nil {
+	if err := root.allow("spec", "harnesses", "sessions", "plugin", "mcp"); err != nil {
 		return nil, err
 	}
 
-	m := &Manifest{RecordSessions: true}
+	m := &Manifest{}
 	if err := m.parseHarnesses(root); err != nil {
 		return nil, err
 	}
 
-	sessions, err := root.table("sessions")
-	if err != nil {
+	var err error
+	if m.RecordSessions, err = root.onlySwitch("sessions", "record"); err != nil {
 		return nil, err
 	}
-	if err := sessions.allow("record"); err != nil {
+	if m.OfferPlugin, err = root.onlySwitch("plugin", "offer"); err != nil {
 		return nil, err
-	}
-	if v, ok := sessions.values["record"]; ok {
-		if m.RecordSessions, ok = v.(bool); !ok {
-			return nil, sessions.errorf("record", "must be true or false")
-		}
 	}
 
 	if err := m.parseServers(root, dir); err != nil {
