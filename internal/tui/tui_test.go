@@ -15,6 +15,28 @@ import (
 	"github.com/chocs-cat/chantier/internal/home"
 )
 
+// TestMain gives every test a home of its own and a PATH with nothing on it, so
+// that none reaches a real harness or the plugin's folder.
+func TestMain(m *testing.M) {
+	offerPause = 0
+	os.Exit(func() int {
+		root, err := os.MkdirTemp("", "chantier-tui-*")
+		if err != nil {
+			panic(err)
+		}
+		defer func() { _ = os.RemoveAll(root) }()
+		for name, value := range map[string]string{
+			"HOME": root, "PATH": filepath.Join(root, "bin"),
+			"XDG_DATA_HOME": "", "XDG_STATE_HOME": "", home.EnvVar: "",
+		} {
+			if err := os.Setenv(name, value); err != nil {
+				panic(err)
+			}
+		}
+		return m.Run()
+	}())
+}
+
 func put(t *testing.T, path, content string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -35,7 +57,7 @@ func putSkill(t *testing.T, dir, name, description string) string {
 // openModel returns the model as it is once the TUI is on the screen.
 func openModel(t *testing.T, dir string) model {
 	t.Helper()
-	m := newModel(dir)
+	m := newModel(dir, "1.2.3")
 	m, _ = send(t, m, tea.WindowSizeMsg{Width: 100, Height: 30})
 	m, _ = send(t, m, m.read())
 	return m
@@ -178,7 +200,7 @@ func TestReadsTheSkillsAgainAfterTheEditor(t *testing.T) {
 				dir := t.TempDir()
 				putSkill(t, dir, "s1", "Old.")
 				putSkill(t, dir, "s2", "Old.")
-				script := "mkdir -p \"${1%/*}/../s0\"\nprintf -- '---\\nname: s2\\ndescription: New.\\n---\\n' >\"$1\"\nexit " + exit
+				script := "/bin/mkdir -p \"${1%/*}/../s0\"\nprintf -- '---\\nname: s2\\ndescription: New.\\n---\\n' >\"$1\"\nexit " + exit
 				log := standIn(t, t.TempDir(), "editor", script)
 				t.Setenv("VISUAL", log[:len(log)-len(".log")])
 
@@ -247,7 +269,7 @@ func (r *terminal) Write(p []byte) (int, error) {
 func runKeys(t *testing.T, dir, ready, keys string) string {
 	t.Helper()
 	term := &terminal{keys: strings.NewReader(keys), ready: ready, shown: make(chan struct{})}
-	if err := run(dir, term, term, tea.WithWindowSize(80, 24)); err != nil {
+	if err := run(dir, "1.2.3", term, term, tea.WithWindowSize(80, 24)); err != nil {
 		t.Fatal(err)
 	}
 	_, after, found := strings.Cut(term.out.String(), ansi.ResetModeAltScreenSaveCursor)

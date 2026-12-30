@@ -78,7 +78,8 @@ func files(version string) (map[string][]byte, error) {
 // writes through a symbolic link, in the folder's place or inside it: that could
 // lead into a checkout of someone's. Each file is replaced in one step, the
 // manifests after the skills, so a harness that reads the folder meanwhile finds
-// a plugin that works.
+// a plugin that works. The manifest that says the version comes last of all, so
+// a run that is cut short leaves the old version, and the next one finishes it.
 func write(folder, version string) error {
 	want, err := files(version)
 	if err != nil {
@@ -90,7 +91,9 @@ func write(folder, version string) error {
 	names := make([]string, 0, len(want))
 	keep := map[string]bool{".": true}
 	for name := range want {
-		names = append(names, name)
+		if name != manifestName {
+			names = append(names, name)
+		}
 		for part := name; part != "."; part = path.Dir(part) {
 			keep[part] = true
 		}
@@ -109,7 +112,13 @@ func write(folder, version string) error {
 			return fmt.Errorf("write the plugin: %w", err)
 		}
 	}
-	return prune(folder, keep)
+	if err := prune(folder, keep); err != nil {
+		return err
+	}
+	if err := writeFile(folder, manifestName, want[manifestName]); err != nil {
+		return fmt.Errorf("write the plugin: %w", err)
+	}
+	return nil
 }
 
 // makeReal makes path a real folder, in place of anything else that is there.
@@ -198,18 +207,24 @@ func prune(folder string, keep map[string]bool) error {
 	return nil
 }
 
-// versionIn returns the version of the plugin in the folder, or nothing when
-// there is none that can be read.
+// noVersion is what versionIn returns when the folder has no manifest: chantier
+// never put a whole plugin there.
+const noVersion = ""
+
+// unknownVersion is what it returns for a manifest that doesn't say.
+const unknownVersion = "an unknown version"
+
+// versionIn returns the version of the plugin in the folder.
 func versionIn(folder string) string {
 	content, err := os.ReadFile(filepath.Join(folder, manifestName))
-	if err != nil {
-		return ""
+	if errors.Is(err, fs.ErrNotExist) {
+		return noVersion
 	}
 	var manifest struct {
 		Version string `json:"version"`
 	}
-	if json.Unmarshal(content, &manifest) != nil {
-		return ""
+	if err != nil || json.Unmarshal(content, &manifest) != nil || manifest.Version == "" {
+		return unknownVersion
 	}
 	return manifest.Version
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/chocs-cat/chantier/internal/harness"
 	"github.com/chocs-cat/chantier/internal/shell"
+	"github.com/chocs-cat/chantier/internal/state"
 )
 
 // standIn is a harness's command that logs how it is called, prints the files
@@ -60,6 +61,7 @@ func newFake(t *testing.T, names ...string) fake {
 	}
 	t.Setenv("HOME", filepath.Join(root, "home"))
 	t.Setenv(dataVar, "")
+	t.Setenv(state.EnvVar, "")
 	t.Setenv("PATH", filepath.Join(root, "bin"))
 	t.Setenv("FAKE", root)
 	for _, name := range names {
@@ -101,6 +103,25 @@ func captured(t *testing.T, file, version, source string, off bool) string {
 		enabled = "false"
 	}
 	return strings.NewReplacer("{{version}}", version, "{{source}}", source, `"{{enabled}}"`, enabled).Replace(string(content))
+}
+
+// copies makes the stand-in for Antigravity keep the plugin as the real one does:
+// a copy of what the folder holds when it is installed.
+func (f fake) copies() {
+	f.t.Helper()
+	path := filepath.Join(f.root, "bin", "agy")
+	put(f.t, path, `#!/bin/sh
+cd "$FAKE/agy.d" || exit 9
+case "$*" in
+"plugin list"*) /bin/cat plugins ;;
+"plugin install "*)
+	while read -r line; do case $line in '"version"'*) version=${line#*: \"}; version=${version%\",} ;; esac; done <"$3/plugin.json"
+	echo "[{\"name\": \"chantier\", \"enabled\": true, \"version\": \"$version\"}]" >plugins ;;
+esac
+`)
+	if err := os.Chmod(path, 0o700); err != nil {
+		f.t.Fatal(err)
+	}
 }
 
 // calls returns the commands the stand-ins were called with, but for those that

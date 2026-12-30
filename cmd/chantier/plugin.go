@@ -37,7 +37,7 @@ func showPlugin(dirFlag string, args []string, stdout, stderr io.Writer) int {
 		if s.Err != nil {
 			status = 1
 		}
-		if _, err := fmt.Fprintf(stdout, "%s: %s\n", harnessTexts[s.Harness].title, describe(s, dir)); err != nil {
+		if _, err := fmt.Fprintf(stdout, "%s: %s\n", harness.Title(s.Harness), describe(s, dir)); err != nil {
 			printError(stderr, err)
 			return 1
 		}
@@ -112,7 +112,7 @@ func installPlugin(dirFlag string, args []string, stdout, stderr io.Writer) int 
 	}
 	status, installed := 0, false
 	for _, r := range results {
-		title := harnessTexts[r.Before.Harness].title
+		title := harness.Title(r.Before.Harness)
 		if r.Err != nil {
 			printError(stderr, fmt.Errorf("%s: %w", title, r.Err))
 			status = 1

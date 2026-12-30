@@ -33,7 +33,7 @@ func openIn(t *testing.T, status int, in, out bool, typed string, args ...string
 	isTerminal = func(stream any) bool {
 		return in && stream == any(stdin) || out && stream == any(&stdout)
 	}
-	runTUI = func(dir string, _ io.Reader, _ io.Writer) error {
+	runTUI = func(dir, _ string, _ io.Reader, _ io.Writer) error {
 		got.dirs = append(got.dirs, dir)
 		got.before = stdout.String()
 		return nil
@@ -179,7 +179,7 @@ func TestOpenReportsAFailedTUI(t *testing.T) {
 	oldIsTerminal, oldRunTUI := isTerminal, runTUI
 	defer func() { isTerminal, runTUI = oldIsTerminal, oldRunTUI }()
 	isTerminal = func(any) bool { return true }
-	runTUI = func(string, io.Reader, io.Writer) error { return errors.New("no screen") }
+	runTUI = func(string, string, io.Reader, io.Writer) error { return errors.New("no screen") }
 	if _, stderr := initIn(t, 1); !strings.Contains(stderr, "no screen") {
 		t.Errorf("printed %q on stderr, want the TUI's error", stderr)
 	}

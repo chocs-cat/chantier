@@ -120,7 +120,7 @@ func (m model) submit() (tea.Model, tea.Cmd) {
 	m.form = nil
 	m.created = path
 	m.tab().list.ResetFilter() // it could hide the new skill
-	return m, m.edit(path)
+	return m, m.openEditor(path)
 }
 
 func (m model) formView() string {

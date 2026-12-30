@@ -50,6 +50,7 @@ func TestReadSpecExample(t *testing.T) {
 			"codex":       {"model_reasoning_effort": "high"},
 		},
 		RecordSessions: true,
+		OfferPlugin:    true,
 		Servers: map[string]Server{
 			"github": {
 				Command: "github-mcp-server",
@@ -78,6 +79,7 @@ func TestReadDefaults(t *testing.T) {
 		Harnesses:      []string{"claude-code", "codex", "antigravity"},
 		Settings:       map[string]map[string]any{},
 		RecordSessions: true,
+		OfferPlugin:    true,
 		Servers:        map[string]Server{},
 	}
 	if got := mustRead(t, write(t, "spec = 1")); !reflect.DeepEqual(got, want) {
@@ -90,6 +92,7 @@ func TestReadChoices(t *testing.T) {
 spec = 1
 harnesses.enabled = ["codex", "codex"]
 sessions.record = false
+plugin.offer = false
 [mcp.servers.everywhere]
 command = "a"
 cwd = "tools/a"
@@ -107,6 +110,9 @@ headers = { X-Plain = "", X-Secret = { env = "KEY" } }
 	}
 	if m.RecordSessions {
 		t.Error("RecordSessions = true, want false")
+	}
+	if m.OfferPlugin {
+		t.Error("OfferPlugin = true, want false")
 	}
 	everywhere, nowhere := m.Servers["everywhere"], m.Servers["nowhere"]
 	if want := []string{"codex"}; !reflect.DeepEqual(everywhere.Only, want) {
@@ -185,6 +191,7 @@ func TestReadErrors(t *testing.T) {
 		{"unknown harness table", "[harnesses.cursor.settings]", []string{"harnesses.cursor", "claude-code"}},
 		{"unknown key beside a copied table", "[harnesses.codex.settings]", []string{"harnesses.codex.settings", "config"}},
 		{"unknown sessions key", "sessions.recrod = true", []string{"sessions.recrod"}},
+		{"unknown plugin key", "plugin.ofer = false", []string{"plugin.ofer", "offer"}},
 		{"unknown mcp key", "[mcp.server.x]", []string{"mcp.server "}},
 		{"unknown server key", "[mcp.servers.x]\ncommand = \"c\"\nonlyy = []", []string{"mcp.servers.x.onlyy"}},
 		{"unknown reference key in env", "[mcp.servers.x]\ncommand = \"c\"\nenv.A = { env = \"B\", default = \"s3cr3t\" }", []string{"mcp.servers.x.env.A.default"}},
@@ -196,6 +203,8 @@ func TestReadErrors(t *testing.T) {
 		{"unknown harness in only", "[mcp.servers.x]\ncommand = \"c\"\nonly = [\"cursor\"]", []string{"mcp.servers.x.only", `"cursor"`}},
 		{"mistyped enabled", `harnesses.enabled = "codex"`, []string{"harnesses.enabled must be"}},
 		{"mistyped record", `sessions.record = "no"`, []string{"sessions.record must be"}},
+		{"mistyped offer", `plugin.offer = "s3cr3t"`, []string{"plugin.offer must be true or false"}},
+		{"plugin that isn't a table", "plugin = false", []string{"plugin must be a table"}},
 		{"copied table that isn't one", "harnesses.codex.config = 1", []string{"harnesses.codex.config must be"}},
 		{"server that isn't a table", "mcp.servers.x = \"s3cr3t\"", []string{"mcp.servers.x must be"}},
 

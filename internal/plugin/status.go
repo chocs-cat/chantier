@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"os/exec"
@@ -25,8 +26,6 @@ const id = Name + "@" + Name
 var (
 	listLimit    = 30 * time.Second
 	installLimit = 2 * time.Minute
-	// pipeLimit is how much longer to wait for what a stopped command started.
-	pipeLimit = 2 * time.Second
 )
 
 // maxReason is how much of a harness's own error is passed on, in characters.
@@ -60,7 +59,11 @@ func Look(ctx context.Context) ([]Status, error) {
 	if err != nil {
 		return nil, err
 	}
-	names := harness.Names()
+	return lookAt(ctx, harness.Names(), folder), nil
+}
+
+// lookAt returns the plugin's state in each of the harnesses, in their order.
+func lookAt(ctx context.Context, names []string, folder string) []Status {
 	all := make([]Status, len(names))
 	done := make(chan struct{})
 	for i, name := range names {
@@ -72,7 +75,7 @@ func Look(ctx context.Context) ([]Status, error) {
 	for range names {
 		<-done
 	}
-	return all, nil
+	return all
 }
 
 func look(ctx context.Context, name, folder string) Status {
@@ -212,6 +215,10 @@ func list(ctx context.Context, v any, command string, args ...string) error {
 // run runs a harness's command and returns what it printed on standard output.
 // It runs from the home directory, where no project's settings come into it, and
 // has nothing to read, so it can't wait for an answer.
+//
+// Its output goes to files, not pipes: a process that it leaves running can hold
+// a pipe open long after it, and a command that outlives chantier must still be
+// able to write.
 func run(ctx context.Context, limit time.Duration, command string, args ...string) ([]byte, error) {
 	userHome, err := os.UserHomeDir()
 	if err != nil {
@@ -221,22 +228,55 @@ func run(ctx context.Context, limit time.Duration, command string, args ...strin
 	defer cancel()
 	cmd := exec.CommandContext(ctx, command, args...)
 	cmd.Dir = userHome
-	cmd.WaitDelay = pipeLimit
-	var stdout, stderr strings.Builder
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	stdout, err := newOutput()
+	if err != nil {
+		return nil, err
+	}
+	defer stdout.close()
+	stderr, err := newOutput()
+	if err != nil {
+		return nil, err
+	}
+	defer stderr.close()
+	cmd.Stdout, cmd.Stderr = stdout.file, stderr.file
 	err = cmd.Run()
 	var exit *exec.ExitError
 	switch {
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
 		return nil, fmt.Errorf("`%s` took longer than %s", line(command, args), limit)
 	case errors.As(err, &exit):
-		why := cmp.Or(reason(stderr.String()), reason(stdout.String()), exit.Error())
+		why := cmp.Or(reason(stderr.text()), reason(stdout.text()), exit.Error())
 		return nil, fmt.Errorf("`%s` failed: %s", line(command, args), why)
 	case err != nil:
 		return nil, fmt.Errorf("`%s` failed: %w", line(command, args), err)
 	}
-	return []byte(stdout.String()), nil
+	return []byte(stdout.text()), nil
 }
+
+// output is a temporary file that a command prints to.
+type output struct{ file *os.File }
+
+func newOutput() (output, error) {
+	file, err := os.CreateTemp("", "chantier-*")
+	if err != nil {
+		return output{}, fmt.Errorf("keep what a harness prints: %w", err)
+	}
+	_ = os.Remove(file.Name()) // it lasts for as long as it is open
+	return output{file}, nil
+}
+
+// text is what was printed so far. It leaves the file's offset alone, which is
+// also that of whatever still prints.
+func (o output) text() string {
+	info, err := o.file.Stat()
+	if err != nil {
+		return ""
+	}
+	content, _ := io.ReadAll(io.NewSectionReader(o.file, 0, info.Size()))
+	return string(content)
+}
+
+func (o output) close() { _ = o.file.Close() }
 
 // line is a harness's command as the user would type it.
 func line(command string, args []string) string {

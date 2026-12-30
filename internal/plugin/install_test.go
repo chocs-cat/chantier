@@ -1,11 +1,15 @@
 package plugin
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/chocs-cat/chantier/internal/harness"
 )
@@ -254,6 +258,104 @@ func TestInstallNothingThere(t *testing.T) {
 	}
 	if _, err := os.Lstat(filepath.Join(f.root, "home", ".local")); !os.IsNotExist(err) {
 		t.Error("it wrote the plugin for no harness")
+	}
+}
+
+// Each install finds its own version in the folder and in the harness, which only
+// taking turns gives.
+func TestInstallsAtOnce(t *testing.T) {
+	f := newFake(t, harness.Antigravity)
+	f.copies()
+	versions := []string{"1.2.3", "1.2.4"}
+	errs := make(chan error)
+	const installs = 12
+	for i := range installs {
+		go func() {
+			results, err := Install(t.Context(), versions[i%len(versions)], []string{harness.Antigravity})
+			if err == nil {
+				err = results[0].Err
+			}
+			errs <- err
+		}()
+	}
+	for range installs {
+		if err := <-errs; err != nil {
+			t.Error(err)
+		}
+	}
+	version := versionIn(f.folder)
+	want, err := files(version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := tree(t, f.folder)
+	if !slices.Contains(versions, version) || len(got) != len(want) {
+		t.Errorf("the folder has the version %q and %q", version, slices.Sorted(maps.Keys(got)))
+	}
+	for name, content := range want {
+		if got[name] != string(content) {
+			t.Errorf("%s holds %q, want what comes with %s", name, got[name], version)
+		}
+	}
+}
+
+func TestInstallWhileAnotherDoes(t *testing.T) {
+	f := newFake(t, harness.Antigravity)
+	unlock, err := lock(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	wait := lockWait
+	t.Cleanup(func() { lockWait = wait })
+	lockWait = 50 * time.Millisecond
+	if _, err := Install(t.Context(), "1.2.3", []string{harness.Antigravity}); err == nil || !strings.Contains(err.Error(), "another chantier") {
+		t.Errorf("the error is %v, want one that says another chantier is installing it", err)
+	}
+	if exists(f.folder) || len(f.lines("log")) > 0 {
+		t.Errorf("it changed something: it ran %q", f.lines("log"))
+	}
+}
+
+// A command that is done is done, whatever it leaves running with its output.
+func TestInstallLeavesSomethingRunning(t *testing.T) {
+	f := newFake(t, harness.Antigravity)
+	f.copies()
+	path := filepath.Join(f.root, "bin", "agy")
+	script, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	put(t, path, strings.Replace(string(script), "#!/bin/sh\n", "#!/bin/sh\n/bin/sleep 60 &\necho $! >>\"$FAKE/left\"\n", 1))
+	t.Cleanup(func() {
+		for _, line := range f.lines("left") {
+			if pid, err := strconv.Atoi(line); err == nil {
+				_ = syscall.Kill(pid, syscall.SIGKILL)
+			}
+		}
+	})
+	started := time.Now()
+	results, err := Install(t.Context(), "1.2.3", []string{harness.Antigravity})
+	if err != nil || results[0].Err != nil {
+		t.Errorf("Install() = %+v, %v", results, err)
+	}
+	if took := time.Since(started); took > 30*time.Second {
+		t.Errorf("it took %s, and so waited for what was left running", took)
+	}
+}
+
+func TestInstallTakesTooLong(t *testing.T) {
+	f := newFake(t, harness.Antigravity)
+	f.set(harness.Antigravity, "hang", "plugin install "+f.folder)
+	limit := installLimit
+	t.Cleanup(func() { installLimit = limit })
+	installLimit = 100 * time.Millisecond
+	results, err := Install(t.Context(), "1.2.3", []string{harness.Antigravity})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := results[0].Err; err == nil || !strings.Contains(err.Error(), "longer than") {
+		t.Errorf("the error is %v, want one that says it took too long", err)
 	}
 }
 

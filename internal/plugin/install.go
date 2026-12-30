@@ -7,10 +7,13 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"time"
 
+	"github.com/chocs-cat/chantier/internal/flock"
 	"github.com/chocs-cat/chantier/internal/harness"
 	"github.com/chocs-cat/chantier/internal/manifest"
 	"github.com/chocs-cat/chantier/internal/scaffold"
+	"github.com/chocs-cat/chantier/internal/state"
 )
 
 // Covered returns the harnesses that chantier installs the plugin into when none
@@ -45,14 +48,72 @@ type Installed struct {
 	Err error
 }
 
+// lockName is the file in the state directory that whatever installs the plugin
+// holds a lock on. It isn't in the plugin's folder, which holds nothing but the
+// plugin.
+const lockName = "plugin.lock"
+
+// How long to wait for another chantier that is installing the plugin, and how
+// long between attempts. The first is replaced in tests.
+var lockWait = time.Minute
+
+const lockRetry = 20 * time.Millisecond
+
+// lock waits until no other chantier installs the plugin, and keeps others from
+// it until the function it returns is called.
+func lock(ctx context.Context) (unlock func(), err error) {
+	stateDir, err := state.Dir()
+	if err != nil {
+		return nil, err
+	}
+	f, err := os.OpenFile(filepath.Join(stateDir, lockName), os.O_RDWR|os.O_CREATE, state.FileMode)
+	if err != nil {
+		return nil, fmt.Errorf("open the plugin's lock: %w", err)
+	}
+	deadline := time.Now().Add(lockWait)
+	for {
+		err := flock.Lock(f, 0)
+		switch {
+		case err == nil:
+			return func() { _ = f.Close() }, nil
+		case errors.Is(err, flock.ErrLocked) && ctx.Err() != nil:
+			err = ctx.Err()
+		case errors.Is(err, flock.ErrLocked) && time.Now().Before(deadline):
+			time.Sleep(lockRetry)
+			continue
+		case errors.Is(err, flock.ErrLocked):
+			err = fmt.Errorf("another chantier is still installing the plugin after %s: try again once it is done", lockWait)
+		default:
+			err = fmt.Errorf("lock %s: %w", f.Name(), err)
+		}
+		_ = f.Close()
+		return nil, err
+	}
+}
+
 // Install gives each of the harnesses this chantier's plugin, turned on,
 // whatever it had before (DEC-44). A failure in one doesn't stop the others. The
 // error is for what stops all of them, before any is changed.
+//
+// Once ctx is done, it starts no other command that installs, but lets the one
+// that runs finish: a harness stopped halfway could be left without a plugin.
 func Install(ctx context.Context, version string, names []string) ([]Installed, error) {
 	folder, err := Folder()
 	if err != nil {
 		return nil, err
 	}
+	if len(harness.Found(names)) > 0 {
+		unlock, err := lock(ctx)
+		if err != nil {
+			return nil, err
+		}
+		defer unlock()
+	}
+	return installLocked(ctx, folder, version, names)
+}
+
+// installLocked is Install once nothing else installs the plugin.
+func installLocked(ctx context.Context, folder, version string, names []string) ([]Installed, error) {
 	results := make([]Installed, len(names))
 	if len(harness.Found(names)) > 0 {
 		// The folder comes first: without it, Codex can't list its plugins. That
@@ -67,7 +128,7 @@ func Install(ctx context.Context, version string, names []string) ([]Installed, 
 		return results, nil
 	}
 	for i, name := range names {
-		results[i] = install(ctx, name, folder, version, "")
+		results[i] = install(ctx, name, folder, version, noVersion)
 	}
 	return results, nil
 }
@@ -82,11 +143,14 @@ func install(ctx context.Context, name, folder, version, had string) Installed {
 		done.Err = done.Before.Err
 		return done
 	}
-	if name == harness.ClaudeCode && done.Before.Installed && done.Before.Elsewhere == "" && had != "" {
+	if name == harness.ClaudeCode && done.Before.Installed && done.Before.Elsewhere == "" && had != noVersion {
 		done.Before.Version = had
 	}
 	for _, args := range steps(done.Before, folder) {
-		if _, done.Err = run(ctx, installLimit, command, args...); done.Err != nil {
+		if done.Err = ctx.Err(); done.Err != nil {
+			return done
+		}
+		if _, done.Err = run(context.WithoutCancel(ctx), installLimit, command, args...); done.Err != nil {
 			return done
 		}
 	}

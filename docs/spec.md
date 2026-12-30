@@ -233,6 +233,10 @@ enabled = ["claude-code", "codex", "antigravity"]
 # Index the sessions started here (the default).
 record = true
 
+[plugin]
+# Offer chantier's agent plugin in the TUI (the default).
+offer = true
+
 # One table per MCP server. A server runs a command or is reached at a URL,
 # never both.
 [mcp.servers.github]

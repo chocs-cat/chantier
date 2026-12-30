@@ -181,14 +181,13 @@ func (f *findings) checkServers(m *manifest.Manifest) {
 	}
 }
 
-// harnessTexts are what doctor says about a harness: its name, the command
-// that starts it, how to trust the directory once it is started, and what its
-// record leaves out.
-var harnessTexts = map[string]struct{ title, command, accept, besides string }{
-	harness.ClaudeCode: {"Claude Code", "claude", "accept the question about trusting the folder", ""},
-	harness.Codex:      {"Codex", "codex", "trust the directory when it asks", ""},
+// harnessTexts are what doctor says about a harness: the command that starts it,
+// how to trust the directory once it is started, and what its record leaves out.
+var harnessTexts = map[string]struct{ command, accept, besides string }{
+	harness.ClaudeCode: {"claude", "accept the question about trusting the folder", ""},
+	harness.Codex:      {"codex", "trust the directory when it asks", ""},
 	harness.Antigravity: {
-		"Antigravity", "agy", "trust the directory when it asks",
+		"agy", "trust the directory when it asks",
 		". That is the command line's record: the app keeps its own, which chantier doesn't read",
 	},
 }
@@ -205,9 +204,9 @@ func (f *findings) checkTrust(dir string, m *manifest.Manifest) {
 		trusted, err := trust.Trusted(name, dir)
 		switch {
 		case err != nil:
-			f.note("chantier can't tell whether %s trusts the directory: %v%s", text.title, err, text.besides)
+			f.note("chantier can't tell whether %s trusts the directory: %v%s", harness.Title(name), err, text.besides)
 		case !trusted:
-			f.problem("%s doesn't trust the directory yet: run `cd %s && %s` and %s%s", text.title, shell.Quote(dir), text.command, text.accept, text.besides)
+			f.problem("%s doesn't trust the directory yet: run `cd %s && %s` and %s%s", harness.Title(name), shell.Quote(dir), text.command, text.accept, text.besides)
 		}
 		switch {
 		case name == harness.Codex && m.RecordSessions:
