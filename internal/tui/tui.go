@@ -19,6 +19,7 @@ import (
 	"github.com/chocs-cat/chantier/internal/home"
 	"github.com/chocs-cat/chantier/internal/notes"
 	"github.com/chocs-cat/chantier/internal/skills"
+	"github.com/chocs-cat/chantier/internal/trash"
 )
 
 // Run shows the TUI for the chantier directory dir, an absolute path, until the
@@ -31,7 +32,7 @@ func Run(dir string, stdin io.Reader, stdout io.Writer) error {
 func run(dir string, stdin io.Reader, stdout io.Writer, options ...tea.ProgramOption) error {
 	options = append(options, tea.WithInput(stdin), tea.WithOutput(stdout))
 	last, err := tea.NewProgram(newModel(dir), options...).Run()
-	// Also after an error: only this says where a deleted skill is.
+	// Also after an error: only this says where what was deleted is.
 	if m, ok := last.(model); ok {
 		if _, printErr := io.WriteString(stdout, m.farewell()); err == nil {
 			err = printErr
@@ -60,10 +61,10 @@ type model struct {
 	edit func(path string) tea.Cmd
 	// form is the new skill the user is typing in, or nil.
 	form *form
-	// doomed is the skill to delete once the user confirms, or nil.
+	// doomed is what to delete once the user confirms, or nil.
 	doomed *doomed
-	// deleted says where the skills deleted so far are.
-	deleted []skills.Deleted
+	// deleted says where what was deleted so far is.
+	deleted []trash.Deleted
 	// notice is shown under the list until the next key.
 	notice string
 	// missing names the files the user wanted to open that weren't there.
@@ -92,7 +93,7 @@ func newModel(dir string) model {
 		dir: dir,
 		tabs: [tabCount]tab{
 			skillsTab: newTab(dir, "skill", "skills", []key.Binding{openKey, newKey, deleteKey}, common),
-			notesTab:  newTab(dir, "note", "notes", []key.Binding{openKey}, common),
+			notesTab:  newTab(dir, "note", "notes", []key.Binding{openKey, deleteKey}, common),
 		},
 		edit:   edit,
 		isDark: true,
@@ -168,10 +169,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.layOut()
 			return m, nil
 		case key.Matches(msg, deleteKey):
-			if selected, ok := m.tab().list.SelectedItem().(item); ok {
-				m.askToDelete(selected.Skill)
-			}
-			return m, nil
+			return m, m.askToDelete()
 		case key.Matches(msg, instructionsKey):
 			return m, m.editInstructions("AGENTS.md")
 		case key.Matches(msg, claudeKey):

@@ -10,8 +10,9 @@ chantier gives the sessions with no obvious place to start a directory of
 their own, configured with the instructions, skills, plugins and MCP servers
 they should have. It is a short [spec](docs/spec.md), a command that sets the
 directory up, checks it, lists and resumes its sessions, and keeps notes to pick
-up there later, a TUI that creates, edits and deletes its skills and opens its
-notes and instructions, and in time an agent plugin that follows the spec.
+up there later, a TUI that creates, edits and deletes its skills, opens and
+deletes its notes and opens its instructions, and in time an agent plugin that
+follows the spec.
 
 ## Install
 
@@ -79,7 +80,7 @@ directory yet, `chantier` offers to create it, as `chantier init` does.
 | `↑` `↓` | Selects a skill or a note |
 | `Enter` | Opens the selected skill's `SKILL.md`, or the selected note |
 | `n` | Creates a skill, in the skills tab |
-| `d` | Deletes the selected skill, once you confirm |
+| `d` | Deletes the selected skill or note, once you confirm |
 | `a` | Opens `AGENTS.md` |
 | `c` | Opens `CLAUDE.md` |
 | `/` | Finds a skill by its name, or a note by its subject |
@@ -94,11 +95,11 @@ A new skill needs a name, of up to 64 lowercase letters, digits and hyphens, and
 a description, of up to 1024 characters. Its `SKILL.md` then opens in your editor
 for you to write the instructions.
 
-A deleted skill moves to a new folder in `~/.local/state/chantier/backups/`, and
-`chantier` prints its path when you quit. To get the skill back, move its folder
-to `.agents/skills/` again. When the skill is a symbolic link, only the link is
-removed. chantier never empties `backups/`, so clear it yourself when you want
-to.
+A deleted skill or note moves to a new folder in
+`~/.local/state/chantier/backups/`, and `chantier` prints its path when you quit.
+To get it back, move the skill's folder to `.agents/skills/` again, or the note's
+file to `notes/`. When it is a symbolic link, only the link is removed. chantier
+never empties `backups/`, so clear it yourself when you want to.
 
 In a script, where its input or output isn't a terminal, `chantier` prints the
 directory's path instead, whether or not the directory exists:
@@ -233,10 +234,10 @@ $ echo "The retry in sync.go hides the first error." | chantier notes add --subj
 Each note is a Markdown file in `notes/`, with the subject, the time and the
 directory you were in at its top. Run by an agent in Claude Code, Codex or
 Antigravity, the command also records the session. Sessions you start in the
-chantier directory can read the notes. `chantier` lists them in its notes tab
-(see [Open it](#open-it)). Edit or delete them as you like; you can also write
-one by hand, as any `.md` file in `notes/`: without a subject at its top, it goes
-by its file's name.
+chantier directory can read the notes. `chantier` lists them in its notes tab,
+where you can open and delete them (see [Open it](#open-it)). You can also edit
+or delete them with any other tool, or write one by hand, as any `.md` file in
+`notes/`: without a subject at its top, it goes by its file's name.
 
 git doesn't ignore `notes/`. If you push the chantier directory somewhere, the
 notes you commit go with it, so mind what they say about private work, and never
