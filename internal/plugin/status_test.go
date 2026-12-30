@@ -81,13 +81,7 @@ func TestLookFailures(t *testing.T) {
 		prepare func(f fake)
 		want    string
 	}{
-		"fails": {func(f fake) { f.set(harness.Codex, "fail", codexList) }, "failed: Error: the reason"},
-		"hangs": {func(f fake) {
-			f.set(harness.Codex, "hang", codexList)
-			limit := listLimit
-			f.t.Cleanup(func() { listLimit = limit })
-			listLimit = 3 * time.Second // enough for the others
-		}, "longer than"},
+		"fails":               {func(f fake) { f.set(harness.Codex, "fail", codexList) }, "failed: Error: the reason"},
 		"prints no JSON":      {func(f fake) { f.set(harness.Codex, "plugins", "Update available!") }, "expects"},
 		"prints other JSON":   {func(f fake) { f.set(harness.Codex, "plugins", `{"plugins": []}`) }, "expects"},
 		"prints another type": {func(f fake) { f.set(harness.Codex, "plugins", `[]`) }, "expects"},
@@ -117,5 +111,17 @@ func TestLookAtOneThatCannotLoad(t *testing.T) {
 	f.set(harness.ClaudeCode, "plugins", captured(t, "claude-broken.json", "1.2.3", ours, false))
 	if got := f.lookAt()[harness.ClaudeCode]; got.Err == nil || !strings.Contains(got.Err.Error(), "cache-miss") || !got.Replaceable {
 		t.Errorf("it is %+v, want Claude Code's error, which installing gets past", got)
+	}
+}
+
+// It is the only harness, so nothing depends on how fast another answers.
+func TestLookStopsWaiting(t *testing.T) {
+	f := newFake(t, harness.Codex)
+	f.set(harness.Codex, "hang", "plugin list --marketplace chantier --available --json")
+	limit := listLimit
+	t.Cleanup(func() { listLimit = limit })
+	listLimit = 100 * time.Millisecond
+	if err := f.lookAt()[harness.Codex].Err; err == nil || !strings.Contains(err.Error(), "longer than") {
+		t.Errorf("the error is %v, want one that says it took too long", err)
 	}
 }
