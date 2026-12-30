@@ -1,0 +1,9 @@
+{
+  "name": "chantier",
+  "version": "{{version}}",
+  "description": "Take a note in any session, to pick up later in the chantier directory.",
+  "author": { "name": "chocs-cat" },
+  "homepage": "https://github.com/chocs-cat/chantier",
+  "license": "MIT",
+  "skills": "./skills/"
+}

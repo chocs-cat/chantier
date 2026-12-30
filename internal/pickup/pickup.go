@@ -18,17 +18,7 @@ func Harnesses(dir string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	var found []string
-	for _, name := range m.Harnesses {
-		command, ok := harness.StartCommand(name, "")
-		if !ok {
-			continue
-		}
-		if _, err := exec.LookPath(command[0]); err == nil {
-			found = append(found, name)
-		}
-	}
-	return found, nil
+	return harness.Found(m.Harnesses), nil
 }
 
 // Command returns the command that starts a session of the harness in the

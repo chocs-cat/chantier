@@ -1,0 +1,12 @@
+[
+  {
+    "name": "chantier",
+    "enabled": "{{enabled}}",
+    "version": "{{version}}",
+    "source": "antigravity",
+    "path": "/home/me/.gemini/config/plugins/chantier",
+    "skills": [
+      "note"
+    ]
+  }
+]

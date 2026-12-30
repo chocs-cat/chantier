@@ -561,8 +561,8 @@ the command then exits with status 1.
 installed, in which version, and whether it is turned off or comes from
 elsewhere, and changes nothing. Claude Code reads the plugin from its folder
 rather than from a copy, so the version there is the folder's. The command exits
-with status 1 when a harness on the `PATH` can't be asked. To remove the plugin,
-the user uses the harness's own command.
+with status 1 when a harness on the `PATH` can't be asked, or has the plugin and
+can't load it. To remove the plugin, the user uses the harness's own command.
 
 ### Offering and refreshing it
 
