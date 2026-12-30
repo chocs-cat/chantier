@@ -4,11 +4,13 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 
 	"github.com/chocs-cat/chantier/internal/harness"
 	"github.com/chocs-cat/chantier/internal/manifest"
+	"github.com/chocs-cat/chantier/internal/sessions"
 )
 
 // Found says how the plugin is in the harnesses that the TUI looks after, as the
@@ -68,6 +70,35 @@ func Refresh(ctx context.Context, version, dir string) (Found, error) {
 		found.Refreshed, err = installLocked(ctx, folder, version, older)
 	}
 	return found, cmp.Or(err, ctx.Err())
+}
+
+// Add installs the plugin in those of the harnesses that still lack it, once the
+// user accepted the offer. A failure in one doesn't stop the others. The error is
+// for what stops all of them.
+func Add(ctx context.Context, version string, names []string) ([]Installed, error) {
+	folder, err := Folder()
+	if err != nil {
+		return nil, err
+	}
+	unlock, err := lock(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
+	// The user can take a while to answer, and another chantier be faster.
+	if there := versionIn(folder); there != noVersion && isNewer(there, version) {
+		return nil, fmt.Errorf("its folder now has %s, from another chantier, which this one, %s, doesn't replace", sessions.OneLine(there), version)
+	}
+	all := lookAt(ctx, names, folder)
+	missing, _ := sortOut(all, folder, version)
+	var results []Installed
+	for _, s := range all {
+		if s.Err != nil {
+			results = append(results, Installed{Before: s, Err: s.Err})
+		}
+	}
+	installed, err := installLocked(ctx, folder, version, missing)
+	return append(results, installed...), cmp.Or(err, ctx.Err())
 }
 
 // sortOut returns the harnesses that lack the plugin, and those that have an

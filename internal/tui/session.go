@@ -94,6 +94,7 @@ func (m *model) startSession(name string, listed notes.Entry) tea.Cmd {
 	if err != nil {
 		return m.refuseSession(note, err)
 	}
+	m.away = true
 	return m.exec(cmd, func(err error) tea.Msg { return startedMsg{name, err} })
 }
 

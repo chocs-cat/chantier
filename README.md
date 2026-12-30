@@ -72,7 +72,9 @@ than `~/.chantier`, or pass `--dir <path>` for one run.
 in the directory, each with its description or with what is wrong with its
 `SKILL.md`. The other lists your [notes](#keep-a-note), newest first, each with
 its subject, when you added it and the directory you were in. When there is no
-directory yet, `chantier` offers to create it, as `chantier init` does.
+directory yet, `chantier` offers to create it, as `chantier init` does. When a
+harness lacks chantier's plugin, it offers to install that too (see [Take a note
+from any session](#take-a-note-from-any-session)).
 
 | Key | What it does |
 |---|---|
@@ -256,7 +258,17 @@ put a secret in one.
 ### Take a note from any session
 
 chantier comes with a plugin for Claude Code, Codex and Antigravity, so that you
-can ask for a note in any session, in any directory. Install it once:
+can ask for a note in any session, in any directory. When you open `chantier` and
+a harness lacks it, the TUI asks whether to install it there: `i` installs it,
+`m` leaves it for the next time, and `x` stops the question for good, by adding
+this to `chantier.toml`:
+
+```toml
+[plugin]
+offer = false
+```
+
+Or install it yourself:
 
 ```console
 $ chantier plugin install
@@ -274,11 +286,15 @@ approval to write outside the project.
 
 The plugin goes into each harness enabled in `chantier.toml` whose command is on
 your `PATH`, or into every one it finds there when you have no chantier directory
-yet. Name the harnesses to choose others: `chantier plugin install codex`. Run it
-again after you upgrade chantier. It then replaces the version that is there,
-turns the plugin on if you had turned it off, and takes the place of one from
-another marketplace named `chantier`. The plugin's files are in
-`~/.local/share/chantier/plugin/`.
+yet. Name the harnesses to choose others: `chantier plugin install codex`. Run
+again, it replaces the version that is there, turns the plugin on if you had
+turned it off, and takes the place of one from another marketplace named
+`chantier`. The plugin's files are in `~/.local/share/chantier/plugin/`.
+
+After you upgrade chantier, the next `chantier` you open brings the plugin up to
+date by itself, in the harnesses enabled in `chantier.toml`. It leaves alone a
+newer one, one you turned off and one from elsewhere, and a chantier built from a
+checkout updates nothing: run `chantier plugin install` for those.
 
 `chantier plugin` says where the plugin is installed, and changes nothing:
 

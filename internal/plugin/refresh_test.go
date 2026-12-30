@@ -3,6 +3,7 @@ package plugin
 import (
 	"context"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -287,5 +288,42 @@ case "$*" in
 	found, err := Refresh(t.Context(), "1.2.3", dir)
 	if err != nil || len(found.Refreshed) != 2 || found.Refreshed[0].Err != nil || found.Refreshed[1].Err != nil {
 		t.Errorf("the next time, Refresh() = %+v, %v, want both refreshed", found, err)
+	}
+}
+
+func TestAdd(t *testing.T) {
+	f := newFake(t, harness.Names()...)
+	// One was installed since the question, and one can't be.
+	f.has(harness.ClaudeCode, "plugins", "1.2.3", ours, true)
+	f.has(harness.Antigravity, "installed", "1.2.3", ours, false)
+	f.set(harness.Codex, "fail", "plugin add chantier@chantier")
+	results, err := Add(t.Context(), "1.2.3", harness.Names())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, r := range results {
+		got[r.Before.Harness] = r.Err == nil
+	}
+	if want := map[string]bool{harness.Codex: false, harness.Antigravity: true}; !maps.Equal(got, want) {
+		t.Errorf("Add() = %+v, want %v", results, want)
+	}
+	for _, call := range f.calls() {
+		if strings.HasPrefix(call, "claude ") {
+			t.Errorf("it ran %q", call)
+		}
+	}
+}
+
+func TestAddBesideANewerOne(t *testing.T) {
+	f := newFake(t, harness.Codex)
+	if err := write(f.folder, "1.3.0"); err != nil {
+		t.Fatal(err)
+	}
+	if results, err := Add(t.Context(), "1.2.3", []string{harness.Codex}); err == nil || !strings.Contains(err.Error(), "1.3.0") {
+		t.Errorf("Add() = %+v, %v, want an error that names the newer version", results, err)
+	}
+	if got := versionIn(f.folder); got != "1.3.0" || len(f.calls()) > 0 {
+		t.Errorf("the folder has the version %q, and it ran %q", got, f.calls())
 	}
 }

@@ -146,3 +146,135 @@ func TestUsableBeforeAHarnessAnswers(t *testing.T) {
 		t.Errorf("it ran %s", got)
 	}
 }
+
+const question = "Install it?"
+
+func TestOffersThePlugin(t *testing.T) {
+	dir, bin := withAgy(t, "")
+	standIn(t, bin, "codex", `echo '{"installed": [], "available": []}'`)
+	m := openLooked(t, dir)
+	checkScreen(t, m, "Codex and Antigravity don't have it", question, "i install", "m not now", "x don't ask again", "No skills")
+	checkFits(t, m)
+
+	// Only one of them can be installed.
+	m, cmd := press(t, m, 'i')
+	checkScreen(t, m, "Installing chantier's plugin in Codex and Antigravity")
+	checkGone(t, m, question)
+	m = finish(t, m, cmd)
+	checkScreen(t, m, "Installed chantier's plugin in Antigravity.", "Can't install chantier's plugin in Codex", "doesn't list")
+	checkGone(t, m, "Installing")
+	checkFits(t, m)
+	if got := content(t, filepath.Join(bin, "plugins")); !strings.Contains(got, "1.2.3") {
+		t.Errorf("Antigravity has %q", got)
+	}
+}
+
+func TestNotNow(t *testing.T) {
+	dir, bin := withAgy(t, "")
+	manifest := filepath.Join(dir, "chantier.toml")
+	before := content(t, manifest)
+	m, cmd := press(t, openLooked(t, dir), 'm')
+	checkGone(t, m, question)
+	if cmd != nil || content(t, manifest) != before || strings.Contains(content(t, filepath.Join(bin, "calls")), "install") {
+		t.Error("it changed something")
+	}
+	if got := m.farewell(); got != "" {
+		t.Errorf("it prints %q", got)
+	}
+	checkScreen(t, openLooked(t, dir), question)
+}
+
+func TestDoNotAskAgain(t *testing.T) {
+	dir, _ := withAgy(t, "")
+	m, _ := press(t, openLooked(t, dir), 'x')
+	checkScreen(t, m, "not to offer the plugin again")
+	checkGone(t, m, question)
+	if got, want := content(t, filepath.Join(dir, "chantier.toml")), "spec = 1\n\n[plugin]\noffer = false\n"; got != want {
+		t.Errorf("chantier.toml holds %q, want %q", got, want)
+	}
+	if got := m.farewell(); got != "" {
+		t.Errorf("it prints %q", got)
+	}
+	checkGone(t, openLooked(t, dir), question)
+}
+
+func TestDoNotAskAgainWhenItCannotBeSaved(t *testing.T) {
+	dir, _ := withAgy(t, "")
+	manifest := filepath.Join(dir, "chantier.toml")
+	const before = "spec = 1\nplugin = {}\n"
+	put(t, manifest, before)
+	m, _ := press(t, openLooked(t, dir), 'x')
+	checkScreen(t, m, "Can't save that", "Quit to get what to add")
+	checkFits(t, m)
+	after := m.farewell()
+	if got := content(t, manifest); got != before {
+		t.Errorf("chantier.toml holds %q", got)
+	}
+	if want := "\n" + manifest + ":\n\n[plugin]\noffer = false\n"; !strings.Contains(after, want) {
+		t.Errorf("it printed %q, want %q in it", after, want)
+	}
+	put(t, manifest, "spec = 1\nplugin = { offer = false }\n")
+	if got := m.farewell(); got != "" {
+		t.Errorf("once the file has it, it still prints %q", got)
+	}
+}
+
+// The harnesses can answer whatever the user is doing. The question waits, and
+// what is typed meanwhile isn't an answer.
+func TestTheOfferWaits(t *testing.T) {
+	answers := []rune{'i', 'm', 'x'}
+	for name, test := range map[string]struct{ start, end []rune }{
+		"a new skill":   {[]rune{'n'}, []rune{tea.KeyEscape}},
+		"a deletion":    {[]rune{'d'}, []rune{tea.KeyEscape}},
+		"a filter":      {[]rune{'/'}, []rune{tea.KeyEscape}},
+		"an editor":     {[]rune{tea.KeyEnter}, nil},
+		"instructions":  {[]rune{'a'}, nil},
+		"the first key": {nil, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir, bin := withAgy(t, "")
+			put(t, filepath.Join(dir, "AGENTS.md"), "")
+			putSkill(t, dir, "review", "Review a change.")
+			m := openModel(t, dir)
+			m.edit = func(string) tea.Cmd { return nil }
+			m, _ = pressAll(t, m, test.start...)
+			m, _ = send(t, m, m.refreshPlugin()())
+			if len(test.start) > 0 {
+				checkGone(t, m, question)
+			}
+			m, _ = pressAll(t, m, answers...)
+			m, _ = pressAll(t, m, test.end...)
+			if test.start != nil && test.end == nil {
+				m, _ = send(t, m, editedMsg{})
+			}
+			checkScreen(t, m, question)
+			// Nor is what is typed as it appears, until the keyboard has rested.
+			stale := pausedMsg{m.offer.pauses}
+			m, _ = pressAll(t, m, answers...)
+			m, _ = send(t, m, stale)
+			m, _ = pressAll(t, m, answers...)
+			checkScreen(t, m, question)
+			if got := content(t, filepath.Join(dir, "chantier.toml")); got != "spec = 1\n" {
+				t.Errorf("chantier.toml holds %q", got)
+			}
+			if got := content(t, filepath.Join(bin, "calls")); strings.Contains(got, "install") {
+				t.Errorf("it ran %q", got)
+			}
+			// Then the other keys still do what they do.
+			m, _ = send(t, m, pausedMsg{m.offer.pauses})
+			m, _ = press(t, m, tea.KeyTab)
+			checkScreen(t, m, "[Notes]", question)
+			m, _ = press(t, m, 'm')
+			checkGone(t, m, question)
+		})
+	}
+}
+
+// Quitting before the plugin is installed says how to finish that.
+func TestQuitsWhileInstalling(t *testing.T) {
+	dir, _ := withAgy(t, "")
+	m, _ := press(t, openLooked(t, dir), 'i')
+	if got, want := m.farewell(), "\nchantier --dir '"+dir+"' plugin install antigravity\n"; !strings.Contains(got, want) {
+		t.Errorf("it prints %q, want %q in it", got, want)
+	}
+}

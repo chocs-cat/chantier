@@ -18,6 +18,7 @@ import (
 // TestMain gives every test a home of its own and a PATH with nothing on it, so
 // that none reaches a real harness or the plugin's folder.
 func TestMain(m *testing.M) {
+	offerPause = 0
 	os.Exit(func() int {
 		root, err := os.MkdirTemp("", "chantier-tui-*")
 		if err != nil {

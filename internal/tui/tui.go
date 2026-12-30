@@ -84,6 +84,10 @@ type model struct {
 	reports []string
 	// broken are the harnesses that can't load the plugin they have.
 	broken []string
+	offer  offer
+	// away says that the terminal is an editor's or a harness's, or is about to
+	// be.
+	away bool
 	// missing names the files the user wanted to open that weren't there.
 	missing []string
 	// created is the path of a new skill, to select once the skills are read
@@ -144,6 +148,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.notify(strings.TrimPrefix(m.notice+"\n"+strings.Join(m.reports, "\n"), "\n"))
 		m.reports = nil
 	}
+	if pause := m.settleOffer(msg); pause != nil {
+		cmd = tea.Batch(cmd, pause)
+	}
 	return m, cmd
 }
 
@@ -160,13 +167,21 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.show(msg)
 	case matchesMsg:
 		return m, from(msg.tab, m.tabs[msg.tab].update(msg.matches))
+	case addedMsg:
+		m.showAdded(msg)
+		return m, nil
+	case pausedMsg:
+		m.offer.ready = m.offer.shown && msg.pause == m.offer.pauses
+		return m, nil
 	case editedMsg:
+		m.away = false
 		if msg.err != nil {
 			m.notify(editorProblem(msg.err))
 		}
 		// Also when it failed: it may have saved something before that.
 		return m, m.reload
 	case startedMsg:
+		m.away = false
 		if msg.err != nil {
 			m.notify(sessionProblem(msg))
 		}
@@ -192,11 +207,14 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.typesFilter() {
 			break // the keys are the filter's text
 		}
+		if cmd, ok := m.answerOffer(msg); ok {
+			return m, cmd
+		}
 		switch {
 		case key.Matches(msg, openKey):
 			switch selected := m.tab().list.SelectedItem().(type) {
 			case item:
-				return m, m.edit(selected.Path)
+				return m, m.openEditor(selected.Path)
 			case noteItem:
 				return m, m.editNote(selected.Entry)
 			}
@@ -232,13 +250,19 @@ func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // typesFilter says whether the keys are the text of the open list's filter.
 func (m model) typesFilter() bool { return m.tabs[m.open].list.FilterState() == list.Filtering }
 
+// openEditor hands the terminal to the editor.
+func (m *model) openEditor(path string) tea.Cmd {
+	m.away = true
+	return m.edit(path)
+}
+
 // editNote opens the note unless it is gone or can't be opened.
 func (m *model) editNote(note notes.Entry) tea.Cmd {
 	if err := note.CheckFile(); err != nil {
 		m.notify("Can't open " + note.Title + ": " + err.Error() + ".")
 		return m.show(m.read())
 	}
-	return m.edit(note.Path)
+	return m.openEditor(note.Path)
 }
 
 // editInstructions opens the file with this name in the chantier directory.
@@ -253,7 +277,7 @@ func (m *model) editInstructions(name string) tea.Cmd {
 		m.notify(name + " is missing. Quit to get the `chantier init` command that creates it.")
 		return nil
 	}
-	return m.edit(filepath.Join(m.dir, name))
+	return m.openEditor(filepath.Join(m.dir, name))
 }
 
 // lacks says whether nothing has this name in the chantier directory.
@@ -264,7 +288,7 @@ func (m model) lacks(name string) bool {
 
 // farewell returns what to print once the TUI has left the screen, or nothing.
 func (m model) farewell() string {
-	parts := []string{m.whereabouts(), m.advice(), m.repair()}
+	parts := []string{m.whereabouts(), m.advice(), m.repair(), m.unanswered()}
 	return strings.Join(slices.DeleteFunc(parts, func(part string) bool { return part == "" }), "\n")
 }
 
@@ -292,12 +316,24 @@ func (m *model) notify(text string) {
 	m.layOut()
 }
 
+// footer is what goes under the list: the notice, then the offer.
+func (m model) footer() string {
+	var parts []string
+	if m.notice != "" {
+		parts = append(parts, m.message(m.notice))
+	}
+	if m.offer.shown {
+		parts = append(parts, m.offerView())
+	}
+	return strings.Join(parts, "\n")
+}
+
 // layOut gives each list the screen, less the lines of the tab bar and the
-// notice.
+// footer.
 func (m *model) layOut() {
 	height := m.height - 1
-	if m.notice != "" {
-		height -= lipgloss.Height(m.message(m.notice))
+	if footer := m.footer(); footer != "" {
+		height -= lipgloss.Height(footer)
 	}
 	for i := range m.tabs {
 		m.tabs[i].list.SetSize(m.width, max(height, 0))
@@ -349,12 +385,17 @@ func (m model) View() tea.View {
 	case m.choice != nil:
 		view.SetContent(m.page(m.choiceView(), open.list.Help.ShortHelpView(choiceKeys)))
 	case open.failure != "":
-		text := m.message(strings.TrimSpace(open.failure + "\n\n" + m.notice))
+		text := m.message(open.failure)
+		if footer := m.footer(); footer != "" {
+			text += "\n\n" + footer
+		}
 		view.SetContent(lipgloss.JoinVertical(lipgloss.Left, m.tabBar(), m.page(text, open.list.Help.View(open.list))))
-	case m.notice != "":
-		view.SetContent(lipgloss.JoinVertical(lipgloss.Left, m.tabBar(), open.list.View(), m.message(m.notice)))
 	default:
-		view.SetContent(lipgloss.JoinVertical(lipgloss.Left, m.tabBar(), open.list.View()))
+		parts := []string{m.tabBar(), open.list.View()}
+		if footer := m.footer(); footer != "" {
+			parts = append(parts, footer)
+		}
+		view.SetContent(lipgloss.JoinVertical(lipgloss.Left, parts...))
 	}
 	return view
 }
