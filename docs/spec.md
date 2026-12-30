@@ -782,7 +782,7 @@ path can be copied as one. When a skill can't be moved in one step, because
 `backups/` is on another file system, it is copied there and then removed. If
 only the removal fails, the TUI says so, and the copy stays in `backups/`.
 
-The TUI creates and deletes nothing when `.agents/` is a symbolic link or isn't
+The TUI creates and deletes no skill when `.agents/` is a symbolic link or isn't
 a directory, as for a render (DEC-17). `.agents/skills/` may itself be a link to
 a folder.
 
