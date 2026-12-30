@@ -31,6 +31,22 @@ func ResumeCommand(name, id string) ([]string, bool) {
 	}
 }
 
+// StartCommand returns the command that starts a session of the harness with
+// this first message, as the spec's "Starting a session from a note" section
+// lists them, or false when the harness isn't a supported one.
+func StartCommand(name, message string) ([]string, bool) {
+	switch name {
+	case ClaudeCode:
+		return []string{"claude", message}, true
+	case Codex:
+		return []string{"codex", message}, true
+	case Antigravity:
+		return []string{"agy", "-i", message}, true
+	default:
+		return nil, false
+	}
+}
+
 // sessionVariables are the variables that the harnesses set, for the commands
 // they run, to the id of the session.
 var sessionVariables = map[string]string{
