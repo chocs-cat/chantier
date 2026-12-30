@@ -17,7 +17,8 @@ directory, and the agent plugin that ships inside it
 
 ## Commands
 
-- `make check`: everything CI checks. Run it before every push.
+- `make check`: everything CI checks. Run it once on the finished change,
+  before its pull request is marked ready.
 - `make fmt`: format with gofumpt and goimports.
 - `go test -race ./internal/home`: one package, for the loop while working.
 
@@ -168,7 +169,11 @@ the code site and in the doc that carries the rule.
   squash-merge here.
 - **Release branch:** same as the integration branch.
 - **Gate:** the command AGENTS.md's *Commands* section gives for running
-  every check. It passes before every unit commit and push.
+  every check. It runs when this file says checks run. Where nothing here says,
+  it passes once on the finished change, before the pull request is marked
+  ready; each earlier unit commit needs the tests related to it and the
+  linters; and a change to docs or instructions only needs neither, unless a
+  check reads those files.
 - **Gate budget:** 1 minute. A change that pushes the gate past it makes its
   tests cheaper first.
 - **Risky changes:** stored data, job handling, anything that could interrupt
