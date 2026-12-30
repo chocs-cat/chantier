@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -159,6 +160,42 @@ func TestNotesAddFails(t *testing.T) {
 	}
 	if len(tree(t, dir)) != 1 {
 		t.Errorf("it left %v in the chantier directory", tree(t, dir))
+	}
+}
+
+// unread fails the test when the command reads the note.
+type unread struct{ t *testing.T }
+
+func (r unread) Read([]byte) (int, error) {
+	r.t.Error("it read the note first")
+	return 0, io.EOF
+}
+
+func TestNotesAddChecksBeforeReading(t *testing.T) {
+	for name, test := range map[string]struct {
+		subject string
+		prepare func(dir string)
+		want    string
+	}{
+		"a bad subject":         {"two\nlines", func(dir string) { put(t, filepath.Join(dir, "AGENTS.md"), "") }, "line break"},
+		"no chantier directory": {"x", func(string) {}, "chantier init"},
+		"notes that is a file":  {"x", func(dir string) { put(t, filepath.Join(dir, "notes"), "mine") }, "isn't a directory"},
+		"notes that leads astray": {"x", func(dir string) {
+			put(t, filepath.Join(dir, "AGENTS.md"), "")
+			symlink(t, "gone", filepath.Join(dir, "notes"))
+		}, "leads nowhere"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := noteHome(t)
+			test.prepare(dir)
+			before := tree(t, filepath.Dir(dir))
+			var stdout, stderr bytes.Buffer
+			if code := run([]string{"notes", "add", "--subject", test.subject}, unread{t}, &stdout, &stderr); code != 1 || stdout.Len() != 0 {
+				t.Errorf("run() = %d and printed %q, want 1 and nothing", code, stdout.String())
+			}
+			contains(t, "stderr", stderr.String(), test.want)
+			checkUnchanged(t, before, tree(t, filepath.Dir(dir)))
+		})
 	}
 }
 

@@ -42,6 +42,10 @@ func keepNote(dirFlag, subject string, stdin io.Reader) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// Before reading: someone may be about to type the note.
+	if err := notes.Check(dir, subject); err != nil {
+		return "", err
+	}
 	body, err := io.ReadAll(stdin)
 	if err != nil {
 		return "", fmt.Errorf("read the note: %w", err)
